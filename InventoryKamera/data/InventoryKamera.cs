@@ -19,6 +19,8 @@ namespace InventoryKamera
 
 		[JsonProperty]
 		public List<Character> Characters;
+		// 1.8.0: when each character joined the party (GOOD key → date), read from the Character Archive.
+		internal Dictionary<string, DateTime> ObtainDates = new Dictionary<string, DateTime>();
 
 		[JsonProperty]
 		public Inventory Inventory;
@@ -237,6 +239,24 @@ namespace InventoryKamera
 
 			// Wait for Image Processors to finish
 			AwaitProcessors();
+
+			// After the workers: they share the OCR engines with the date reader.
+			if (Properties.Settings.Default.ScanCharacters && Properties.Settings.Default.ReadObtainDates)
+			{
+				Logger.Info("Reading obtain dates...");
+				UserInterface.SetProgramStatus("Reading obtain dates…");
+				try
+				{
+					ObtainDates = ArchiveWalker.Walk(ArchiveWalker.Live(), DateTime.Today).Dates;
+				}
+				catch (ThreadAbortException) { }
+				catch (Exception ex)
+				{
+					UserInterface.AddError(ex.Message + "\n" + ex.StackTrace);
+				}
+				UserInterface.SetProgramStatus("Scanning");
+				Logger.Info("Done reading obtain dates");
+			}
 
 			if (Properties.Settings.Default.ScanCharacters)
 			{

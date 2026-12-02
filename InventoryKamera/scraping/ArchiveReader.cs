@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace InventoryKamera
@@ -104,11 +105,24 @@ namespace InventoryKamera
 			return match;
 		}
 
+		// The character model can reach into the name area, and its edge is read as a stray letter or two in
+		// front of the name ("J Amber", "| Amber"). Try the whole line, then without such leading scraps.
+		internal static string MatchNameLine(string line)
+		{
+			var words = Regex.Split(line ?? "", "[^A-Za-z]+").Where(w => w.Length > 0).ToList();
+			for (int skip = 0; skip < words.Count; skip++)
+			{
+				string match = MatchName(string.Concat(words.Skip(skip)).ToLowerInvariant());
+				if (match != "") return match;
+				if (words[skip].Length > 2) break;
+			}
+			return "";
+		}
+
 		internal static Entry Read(Bitmap screen, DateTime today)
 		{
 			var entry = new Entry { NameText = ReadLine(screen, NameArea), DateText = ReadLine(screen, DateArea) };
-			string name = Regex.Replace(entry.NameText, @"[^a-z]", "", RegexOptions.IgnoreCase).ToLowerInvariant();
-			entry.Character = MatchName(name);
+			entry.Character = MatchNameLine(entry.NameText);
 			if (entry.Character == "") Logger.Warn("Archive: name \"{0}\" matched no character", entry.NameText);
 
 			if (TryParseJoined(entry.DateText, today, out DateTime joined, out string problem)) { entry.Status = Status.Obtained; entry.Joined = joined; }

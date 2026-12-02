@@ -95,6 +95,9 @@
     <Setting Name="LastTravelerName" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>
+    <Setting Name="ReadObtainDates" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
     <Setting Name="WandererName" Type="System.String" Scope="User">
       <Value Profile="(Default)">Wanderer</Value>
     </Setting>

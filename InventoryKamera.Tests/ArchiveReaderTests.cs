@@ -107,6 +107,19 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("Vesna", ArchiveReader.MatchName("vesna"));
 		});
 
+		// Found by the step 3 tests: the model's legs beside the name read as "J".
+		[TestMethod]
+		public void StrayLettersBeforeTheNameAreDropped() => WithCharacters(() =>
+		{
+			Assert.AreEqual("Amber", ArchiveReader.MatchNameLine("J Amber"));
+			Assert.AreEqual("Amber", ArchiveReader.MatchNameLine("| Amber"));
+			Assert.AreEqual("Amber", ArchiveReader.MatchNameLine("Ji Amber"));
+			Assert.AreEqual("Vesna", ArchiveReader.MatchNameLine("Vesna"));
+			Assert.AreEqual("", ArchiveReader.MatchNameLine("Jean Amber"), "a whole word in front isn't a scrap");
+			Assert.AreEqual("", ArchiveReader.MatchNameLine("J"));
+			Assert.AreEqual("", ArchiveReader.MatchNameLine(""));
+		});
+
 		[TestMethod]
 		public void RealVesnaJoinedIsRead() => WithCharacters(() =>
 		{

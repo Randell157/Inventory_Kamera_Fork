@@ -60,6 +60,7 @@
     <Compile Include="Properties\JsonUserSettingsProvider.cs" />
     <Compile Include="scraping\ArtifactScraper.cs" />
     <Compile Include="scraping\ArchiveReader.cs" />
+    <Compile Include="scraping\ArchiveWalker.cs" />
     <Compile Include="scraping\CardSettle.cs" />
     <Compile Include="scraping\ScreenSettle.cs" />
     <Compile Include="scraping\CharacterLists.cs" />
