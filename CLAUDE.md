@@ -31,6 +31,8 @@ dotnet test InventoryKamera.Tests\InventoryKamera.Tests.csproj -c Release -p:Pla
 
 The agent can't run Genshin. Live verification means the user runs a scan and shares the logs and exports. Prefer logic that can be tested offline, such as parsing a saved PNG or a recorded data file.
 
+Each OCR bug ends with a test that reads the failing screenshot from `IK_TEST_IMAGES` and checks the expected value. Fix and re-run for up to 3 rounds, then report what still fails.
+
 ## Rules
 
 - Keep the MIT `LICENSE` and its copyright notice intact.
@@ -38,4 +40,5 @@ The agent can't run Genshin. Live verification means the user runs a scan and sh
 - Keep the README's "Changes since taiwenlee's 1.4.5" section current. Every user-visible change (feature, fix, behavior or look) gets a line under the matching heading in the same change that builds it: under "Not released yet" until it ships, then moved to its heading with the release version in brackets as part of the release commit. Write it for users, not as a commit log.
 - Commit only when the user asks. Push only when the user asks.
 - Show a plan before changing code. Give each change "finished when" checks and verify them one by one.
+- Before reporting a plan step or an OCR/scraper change as finished, have a fresh reviewer check it against `docs/REVIEW_RUBRIC.md`.
 - Commit identity is the GitHub no-reply address, already set in the repo config. Never commit a personal email.
