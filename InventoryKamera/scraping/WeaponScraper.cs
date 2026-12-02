@@ -18,6 +18,26 @@ namespace InventoryKamera
         {
             inventoryPage = InventoryPage.Weapons;
             SortByLevel = Properties.Settings.Default.MinimumWeaponLevel > 1;
+            KeepHeldWeapons = Properties.Settings.Default.ScanCharacters && Properties.Settings.Default.EquipWeapons;
+        }
+
+        // 1.8.0: a character holding a weapon below the minimum rarity or level used to get a made-up starter
+        // weapon in the export (AssignWeapons). When characters are scanned and weapons equipped, such held
+        // weapons are read anyway, so each character gets their real one; spare ones are still left out.
+        private readonly bool KeepHeldWeapons;
+        private int heldBelowFilter;
+
+        internal enum CardChoice { Scan, Skip, Stop }
+
+        // What to do with a card, from the filters. The list is sorted by level (when a minimum level is set)
+        // or by rarity, so the first card below the sorted-by filter means the rest are too: stop there,
+        // unless held weapons are kept, then go on to the end and scan only the equipped ones.
+        internal static CardChoice Choose(bool belowRarity, bool belowLevel, bool sortByLevel, bool keepHeld, bool equipped)
+        {
+            if (!belowRarity && !belowLevel) return CardChoice.Scan;
+            if (keepHeld) return equipped ? CardChoice.Scan : CardChoice.Skip;
+            bool pastSorted = sortByLevel ? belowLevel : belowRarity;
+            return pastSorted ? CardChoice.Stop : CardChoice.Skip;
         }
 
         public void ScanWeapons(int count = 0)
@@ -37,6 +57,8 @@ namespace InventoryKamera
             // Scraper.FindDelay(rectangles);
 
             StopScanning = false;
+            heldBelowFilter = 0;
+            if (KeepHeldWeapons) Logger.Info("Weapons below the minimum rarity or level are read when equipped, for their characters");
 
             Logger.Info("Found {0} for weapon count.", weaponCount);
 
@@ -65,6 +87,7 @@ namespace InventoryKamera
                     {
                         if (StopScanning) Logger.Info("Stopping weapon scan based on filtering");
                         else Logger.Info("Stopping weapon scan based on scans queued ({0} of {1})", cardsQueued, weaponCount);
+                        if (KeepHeldWeapons) Logger.Info("Held weapons below the minimum rarity or level: {0} found and queued", heldBelowFilter);
                         return;
                     }
                 }
@@ -194,14 +217,28 @@ namespace InventoryKamera
             bool a = false;
 
             bool belowRarity = GetQuality(name) < Properties.Settings.Default.MinimumWeaponRarity;
-            bool belowLevel = ScanLevel(level, ref a) < Properties.Settings.Default.MinimumWeaponLevel;
-            StopScanning = (SortByLevel && belowLevel) || (!SortByLevel && belowRarity);
-
-            if (StopScanning || belowRarity || belowLevel)
+            bool equippedCard = KeepHeldWeapons && LooksEquipped(equipped);
+            if (belowRarity && KeepHeldWeapons && !equippedCard)
             {
+                // A spare weapon below the minimum rarity: skip it without reading its level (OCR).
                 weaponImages.ForEach(i => i.Dispose());
                 return;
             }
+            bool belowLevel = ScanLevel(level, ref a) < Properties.Settings.Default.MinimumWeaponLevel;
+            bool held = (belowRarity || belowLevel) && equippedCard;
+
+            // Only ever set StopScanning here, never clear it: an OCR worker sets it on the first enhancement ore.
+            switch (Choose(belowRarity, belowLevel, SortByLevel, KeepHeldWeapons, held))
+            {
+                case CardChoice.Stop:
+                    StopScanning = true;
+                    weaponImages.ForEach(i => i.Dispose());
+                    return;
+                case CardChoice.Skip:
+                    weaponImages.ForEach(i => i.Dispose());
+                    return;
+            }
+            if (held) heldBelowFilter++;
 
             // Send images to worker queue
             InventoryKamera.workerQueue.Enqueue(new OCRImageCollection(weaponImages, "weapon", id));

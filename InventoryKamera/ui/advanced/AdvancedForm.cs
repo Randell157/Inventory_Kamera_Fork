@@ -74,6 +74,7 @@ namespace InventoryKamera
 			FormClosing += (s, e) => { Settings.Save(); ScanSession.RemoveHotkey(); };
 			Settings.PropertyChanged += SettingChanged;
 			ShowScanSpeed();
+			ShowSections();
 		}
 
 		#region Building the window
@@ -99,7 +100,7 @@ namespace InventoryKamera
 			Controls.Add(menu);
 		}
 
-		private GroupBox weaponsGroup, artifactsGroup, charactersGroup;
+		private GroupBox weaponsGroup, artifactsGroup, charactersGroup, namesGroup;
 
 		private GroupBox Group(string text, Rectangle bounds)
 		{
@@ -235,7 +236,7 @@ namespace InventoryKamera
 
 		private void BuildNamesGroup()
 		{
-			var group = Group("Custom names", new Rectangle(Left_, 392, 540, 92));
+			var group = namesGroup = Group("Custom names", new Rectangle(Left_, 392, 540, 92));
 			var places = new[] { ("Traveler", 10, 26), ("Wanderer", 280, 26), ("Mannequin (f)", 10, 58), ("Mannequin (m)", 280, 58) };
 			var names = Names;
 			for (int i = 0; i < names.Length; i++)
@@ -419,14 +420,27 @@ namespace InventoryKamera
 
 		private void SettingChanged(object sender, PropertyChangedEventArgs e)
 		{
-			if (e.PropertyName == nameof(Properties.Settings.ScanSpeed) && !IsDisposed) ShowScanSpeed();
+			if (IsDisposed) return;
+			if (e.PropertyName == nameof(Properties.Settings.ScanSpeed)) ShowScanSpeed();
+			if (ScanSections.Affects(e.PropertyName)) ShowSections();
+		}
+
+		// 1.8.0: a box's options are greyed and locked while its scan is unticked; its title stays readable.
+		internal void ShowSections()
+		{
+			ScanSections.EnableContents(weaponsGroup, Settings.ScanWeapons);
+			ScanSections.EnableContents(artifactsGroup, Settings.ScanArtifacts);
+			ScanSections.EnableContents(charactersGroup, Settings.ScanCharacters);
+			ScanSections.EnableContents(namesGroup, ScanSections.NamesUsed(Settings));
+			foreach (var (box, _, key) in Names) CheckName(box, key);   // field colour follows Enabled
 		}
 
 		// Yellow when a name is another character's (as in Classic); its own default and an empty box stay white.
 		private void CheckName(TextBox box, string key)
 		{
 			bool clash = !string.IsNullOrWhiteSpace(box.Text) && GenshinProcesor.NameBelongsToAnotherCharacter(box.Text, key);
-			box.BackColor = clash ? Color.Yellow : SystemColors.Window;
+			// Greyed (1.8.0): the standard disabled field colour, since a set BackColor would stay white or yellow.
+			box.BackColor = !box.Enabled ? SystemColors.Control : clash ? Color.Yellow : SystemColors.Window;
 			tips.SetToolTip(box, clash
 				? $"{box.Text} already exists as a character's name.\nThis may affect equipping items to characters and is not fully supported yet."
 				: key == "traveler" ? "Empty: read it from the game" : null);
@@ -507,6 +521,7 @@ namespace InventoryKamera
 			StartListening();
 			GameData.ShowData();
 			ShowScanSpeed();
+			ShowSections();
 			ShowScan();   // catches up with anything that happened while hidden
 			OpenOptimizer.Enabled = ScanWindows.CanOpenOptimizer;
 		}

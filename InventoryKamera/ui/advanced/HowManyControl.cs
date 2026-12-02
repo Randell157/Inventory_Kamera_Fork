@@ -87,6 +87,9 @@ namespace InventoryKamera
 		// Amber for chosen stars, 3.6:1 on the window; the text beside them says the same in words.
 		internal static readonly Color On = Color.FromArgb(176, 112, 0), Off = Color.FromArgb(200, 200, 200);
 
+		// 1.8.0: greyed with its section; chosen stars stay a step darker than the others so the value still shows.
+		internal static readonly Color OnDisabled = SystemColors.ControlDark;
+
 		public event EventHandler ValueChanged;
 
 		public StarRating()
@@ -127,11 +130,11 @@ namespace InventoryKamera
 			using (var stars = StarFont)
 			{
 				for (int i = 0; i < Stars; i++)
-					TextRenderer.DrawText(e.Graphics, "★", stars, StarBounds(i), i < value ? On : Off,
+					TextRenderer.DrawText(e.Graphics, "★", stars, StarBounds(i), i < value ? (Enabled ? On : OnDisabled) : Off,
 						TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 			}
 			var textBox = new Rectangle(StarBounds(Stars).Left + 4, 0, Width - StarBounds(Stars).Left - 4, Height);
-			TextRenderer.DrawText(e.Graphics, AdvancedText.Rarity(value), Font, textBox, ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+			TextRenderer.DrawText(e.Graphics, AdvancedText.Rarity(value), Font, textBox, Enabled ? ForeColor : SystemColors.GrayText, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
 			if (Focused && ShowFocusCues)
 				ControlPaint.DrawFocusRectangle(e.Graphics, new Rectangle(0, 0, StarBounds(Stars).Left, Height));
 		}
@@ -163,6 +166,7 @@ namespace InventoryKamera
 			e.Handled = true;
 		}
 
+		protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
 		protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
 		protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 	}

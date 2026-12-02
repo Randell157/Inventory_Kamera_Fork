@@ -293,7 +293,8 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - Dead code, an unused library and the last compiler warnings removed. (1.6.0)
 
 ### Not released yet
-- Nothing yet.
+- In Advanced and Classic, the options for Weapons, Artifacts or Characters are greyed out while that scan is unticked, and your values come back when you tick it again. Custom names grey out only when nothing in the scan uses them.
+- Characters holding a weapon below your minimum weapon rarity or level now get their real weapon in the export, not a made-up 1★ starter weapon. This applies when characters are scanned with weapons equipped; spare weapons below the minimum are still left out. The weapon scan now goes through the whole list in that case, so it takes a little longer if you keep many low weapons.
 
 ## AI-assisted development
 

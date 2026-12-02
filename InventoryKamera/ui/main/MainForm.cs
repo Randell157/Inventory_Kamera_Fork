@@ -57,6 +57,9 @@ namespace InventoryKamera
             PointUserInterfaceHere();
 
             AddZeroMeansAllHints();
+            Properties.Settings.Default.PropertyChanged += SettingChanged;
+            Disposed += (s, e) => Properties.Settings.Default.PropertyChanged -= SettingChanged;
+            ShowSections();
             // View -> Simple / Advanced / Classic and Zoom, between File and Options.
             menuStrip1.Items.Insert(menuStrip1.Items.IndexOf(fileToolStripMenuItem) + 1, LookMenu.Build(Look.Classic, this));
             DatabaseUpdateMenuItem.Text = "Updates…";
@@ -93,8 +96,34 @@ namespace InventoryKamera
             if (ScanSpeed_ComboBox.Items.Count > choice && ScanSpeed_ComboBox.SelectedIndex != choice) ScanSpeed_ComboBox.SelectedIndex = choice;
             UserInterface.RefitStatus();
             GameData.ShowData();
+            ShowSections();
             ManualExportButton.Enabled = ScanWindows.CanOpenOptimizer;   // a scan in another look may have ended
         }
+
+        #region Greyed sections (1.8.0)
+
+        private void SettingChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (!IsDisposed && ScanSections.Affects(e.PropertyName)) ShowSections();
+        }
+
+        // A scan's options are greyed and locked while it's unticked (Classic has no boxes, so each control).
+        internal void ShowSections()
+        {
+            var settings = Properties.Settings.Default;
+            ScanSections.Enable(settings.ScanWeapons,
+                label2, WeaponRarityControl, MinimumWeaponLevelLabel, MinimumWeaponLevelControl, EquipWeaponsCheckBox);
+            ScanSections.Enable(settings.ScanArtifacts,
+                label3, ArtifactRarityControl, MinimumArtifactLevelLabel, numericUpDown1, EquipArtifactsCheckBox,
+                SortByObtained, SortByObtainedControl, artifactPagesHint);
+            ScanSections.Enable(settings.ScanCharacters, label5, NumOfCharToScanControl, charactersHint);
+            ScanSections.Enable(ScanSections.NamesUsed(settings),
+                label1, travelerNameTextBox, label4, wandererNameTextBox, label6, textBox1, label7, textBox2);
+            foreach (var box in new[] { travelerNameTextBox, wandererNameTextBox, textBox1, textBox2 })
+                ValidateCustomName(box, EventArgs.Empty);   // field colour follows Enabled
+        }
+
+        #endregion Greyed sections (1.8.0)
 
         public void BecameHidden() { }
 
@@ -211,7 +240,8 @@ namespace InventoryKamera
             else return;
 
             bool clash = GenshinProcesor.NameBelongsToAnotherCharacter(textbox.Text, ownKey);
-            textbox.BackColor = clash ? Color.Yellow : Color.White;
+            // Greyed (1.8.0): the standard disabled field colour, since a set BackColor would stay white or yellow.
+            textbox.BackColor = !textbox.Enabled ? SystemColors.Control : clash ? Color.Yellow : Color.White;
             // One shared tooltip: Windows shows it while hovering and hides it on leaving,
             // so it can't stack (a new ToolTip per hover used to pile up copies).
             customNameToolTip.SetToolTip(textbox, clash
