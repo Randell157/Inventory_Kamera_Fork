@@ -107,6 +107,7 @@
     <Compile Include="ui\ScanSession.cs" />
     <Compile Include="ui\HelpMenu.cs" />
     <Compile Include="ui\ScanSections.cs" />
+    <Compile Include="ui\TravelerHint.cs" />
     <Compile Include="ui\Zoom.cs" />
     <Compile Include="ui\ZoomMenuRenderer.cs" />
     <Compile Include="ui\GameDataLine.cs">

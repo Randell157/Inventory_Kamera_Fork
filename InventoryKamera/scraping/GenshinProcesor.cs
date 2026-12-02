@@ -173,9 +173,11 @@ namespace InventoryKamera
 
 		internal static void AssignTravelerName(string name)
 		{
-			name = string.IsNullOrWhiteSpace(name) ? CharacterScraper.ScanMainCharacterName() : name.ToLower();
+			bool fromGame = string.IsNullOrWhiteSpace(name);
+			name = fromGame ? CharacterScraper.ScanMainCharacterName() : name.ToLower();
 			if (!string.IsNullOrWhiteSpace(name))
 			{
+				if (fromGame) TravelerHint.Remember(name);   // shown in the empty Traveler box after the scan
 				UpdateCharacterName("traveler", name);
 				UserInterface.SetMainCharacterName(name);
 			}

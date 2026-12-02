@@ -60,6 +60,7 @@ namespace InventoryKamera
             Properties.Settings.Default.PropertyChanged += SettingChanged;
             Disposed += (s, e) => Properties.Settings.Default.PropertyChanged -= SettingChanged;
             ShowSections();
+            TravelerHint.Attach(travelerNameTextBox);
             // View -> Simple / Advanced / Classic and Zoom, between File and Options.
             menuStrip1.Items.Insert(menuStrip1.Items.IndexOf(fileToolStripMenuItem) + 1, LookMenu.Build(Look.Classic, this));
             DatabaseUpdateMenuItem.Text = "Updates…";
@@ -97,6 +98,7 @@ namespace InventoryKamera
             UserInterface.RefitStatus();
             GameData.ShowData();
             ShowSections();
+            TravelerHint.Show(travelerNameTextBox);
             ManualExportButton.Enabled = ScanWindows.CanOpenOptimizer;   // a scan in another look may have ended
         }
 
@@ -143,6 +145,7 @@ namespace InventoryKamera
             ManualExportButton.Invoke((MethodInvoker)delegate
             {
                 ManualExportButton.Enabled = hasData;
+                TravelerHint.Show(travelerNameTextBox);
             });
             MainForm_Activate();
         }

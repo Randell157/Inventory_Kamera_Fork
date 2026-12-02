@@ -52,6 +52,7 @@ namespace InventoryKamera
 			TravelerName.DataBindings.Add(new Binding("Text", Properties.Settings.Default, "TravelerName", true, DataSourceUpdateMode.OnPropertyChanged));
 			TravelerName.TextChanged += (s, e) => CheckTravelerName();
 			game.Controls.Add(TravelerName);
+			TravelerHint.Attach(TravelerName);
 			game.Controls.Add(new Label { Text = "Empty: read it from the game", AutoSize = true, ForeColor = SystemColors.GrayText, Location = new Point(110, 47) });
 			game.Controls.Add(new Label { Text = "Save exports to", AutoSize = true, Location = new Point(10, 74) });
 			OutputPath.SetBounds(112, 71, 120, 23);
@@ -337,6 +338,7 @@ namespace InventoryKamera
 		{
 			StartListening();
 			GameData.ShowData();
+			TravelerHint.Show(TravelerName);
 			ShowScan();   // catches up with anything that happened while hidden
 			OpenOptimizer.Enabled = ScanWindows.CanOpenOptimizer;
 		}
@@ -358,6 +360,7 @@ namespace InventoryKamera
 				OpenOptimizer.Enabled = hasData;
 				ShowScan();
 				ShowSummaries();
+				TravelerHint.Show(TravelerName);
 				Activate();
 			});
 		}

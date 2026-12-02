@@ -253,6 +253,7 @@ namespace InventoryKamera
 				group.Controls.Add(box);
 			}
 			tips.SetToolTip(TravelerName, "Empty: read it from the game");
+			TravelerHint.Attach(TravelerName);
 		}
 
 		private void BuildRightColumn()
@@ -522,6 +523,7 @@ namespace InventoryKamera
 			GameData.ShowData();
 			ShowScanSpeed();
 			ShowSections();
+			TravelerHint.Show(TravelerName);
 			ShowScan();   // catches up with anything that happened while hidden
 			OpenOptimizer.Enabled = ScanWindows.CanOpenOptimizer;
 		}
@@ -542,6 +544,7 @@ namespace InventoryKamera
 				scan.Text = "Scan Genshin";
 				OpenOptimizer.Enabled = hasData;
 				ShowScan();
+				TravelerHint.Show(TravelerName);
 				Activate();
 			});
 		}

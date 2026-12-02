@@ -92,6 +92,9 @@
     <Setting Name="TravelerName" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>
+    <Setting Name="LastTravelerName" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="WandererName" Type="System.String" Scope="User">
       <Value Profile="(Default)">Wanderer</Value>
     </Setting>

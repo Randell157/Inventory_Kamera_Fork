@@ -295,6 +295,7 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 ### Not released yet
 - In Advanced and Classic, the options for Weapons, Artifacts or Characters are greyed out while that scan is unticked, and your values come back when you tick it again. Custom names grey out only when nothing in the scan uses them.
 - Characters holding a weapon below your minimum weapon rarity or level now get their real weapon in the export, not a made-up 1★ starter weapon. This applies when characters are scanned with weapons equipped; spare weapons below the minimum are still left out. The weapon scan now goes through the whole list in that case, so it takes a little longer if you keep many low weapons.
+- An empty Traveler name box now shows, in grey, the name read from the game at the last scan (for example "Aether (from the game)"), or "Read from the game" before your first scan. The box stays empty, so each scan reads the name again; type a name to use your own.
 
 ## AI-assisted development
 
