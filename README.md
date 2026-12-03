@@ -72,6 +72,7 @@ Inventory Kamera has three looks; switch between them from the `View` menu (your
 | Simple | Advanced | Classic |
 | --- | --- | --- |
 | <img src="docs/images/look-simple.png" alt="The Simple look" width="220"> | <img src="docs/images/look-advanced.png" alt="The Advanced look" width="420"> | <img src="docs/images/look-classic.png" alt="The Classic look" width="300"> |
+| <img src="docs/images/look-simple-dark.png" alt="The Simple look in dark mode" width="220"> | <img src="docs/images/look-advanced-dark.png" alt="The Advanced look in dark mode" width="420"> | (Classic has no dark mode) |
 
 - **Simple** (the default for new installs): what to scan, a short line under weapons, artifacts and characters saying which options will be used, and a big `Scan Genshin` button. Click `Change` on a line to open Advanced at that setting, or `Use standard settings` to go back to the app's defaults. While scanning it shows progress only.
 - **Advanced**: every scan option in a roomier window, with clearer "how many" controls (all or only some characters and artifact pages, star ratings for minimum rarity), plus the counts, item preview and error log.
@@ -79,14 +80,17 @@ Inventory Kamera has three looks; switch between them from the `View` menu (your
 
 `View` → `Zoom` makes any look bigger (100% to 300%); sizes that don't fit your screen are greyed out.
 
+`View` → `Theme` switches Simple and Advanced between Light, Dark and Match Windows (follows the Windows app mode). New installs start on Match Windows. Classic keeps its own look.
+
 In Simple and Advanced, the `Help` menu opens this fork's pages in your browser: `GitHub page`, `Latest releases` and `Report a problem (Issue page)`. Classic has the same links on its window (`Github Mainpage`, `Latest Releases`, `Issue Page`).
 
 Next to the Scan button, every look shows which Genshin version its game data is for ("Game data: Genshin 7.2"). When the daily update check finds newer game data, a "7.3 available" link opens the Updates window; if the game data is missing, "Get it" downloads it. While the status line needs the room (during a scan, for example), the line steps aside.
 
 Before starting the scanner, you can (optionally) edit the following options:
 
-- Select which categories (weapons, artifacts, characters, items) you want to scan.
+- Select which categories (weapons, artifacts, characters, items) you want to scan. Until something is ticked, the Scan button reads "Nothing selected". In Advanced and Classic, the options of an unticked category are greyed out.
 - Configure minimum weapon and artifact rarity to be scanned.
+- Tick `Read obtain dates` (off by default) to read the date each character joined your party from the Character Archive. With Characters ticked, the dates go into the export as `"obtained"`; without, they're saved to their own `genshinData_obtained_<date>.json` file. It was measured on 16:9 screens.
 - "Delay per item" sets the scan speed. **Auto** (recommended) waits for each weapon and artifact card, and each character screen, to finish loading before reading it; it is usually both the fastest and the most reliable choice. The fixed speeds (Fastest 100 ms to Slowest 300 ms) also check the card; pick a slower one if menus or characters are misread. Hover over it to see every wait and the trade-offs. In the Classic look, you can switch the drop-down to a slider with Options → Scan Speed Control → Slider.
 - Constellations and talent levels are read straight from the lists on the character screen, at every speed; anything unclear is clicked and read the old way.
 - Set the folder the exports are saved to (`Save exports to` in Simple and Advanced, `File Location` in Classic).
@@ -262,6 +266,12 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - A summary popup and a flashing taskbar icon when a scan finishes; no Genshin Optimizer prompt after every scan. (1.5.0)
 - Readable contrast for the status text, links and error box; long status messages wrap onto two lines. (1.6.0, 1.6.1)
 - Name boxes: no false yellow warning for the Wanderer's and mannequins' own names, one hover tip, and emptied boxes refill their default. (1.6.0)
+- **Dark mode** for Simple and Advanced: `View` → `Theme` → Light, Dark or Match Windows (follows the Windows app mode, also while the app is open). New installs start on Match Windows; existing ones stay light until you switch. Windows, menus, tooltips, the Updates window and the app's own popups go dark; Classic keeps its own look, and Windows' message boxes and folder picker stay as Windows draws them. (1.8.0)
+- The Scan button is greyed out and reads "Nothing selected" until something to scan is ticked, so an empty scan can't start by accident. (1.8.0)
+- In Advanced and Classic, a category's options are greyed out while it's unticked, and your values come back when you tick it again. Custom names grey out only when nothing in the scan uses them. (1.8.0)
+- Tooltips say plainly what each option does, one idea per line and the same in every look, and most stay up for 20 seconds instead of 5. The scan speed tooltip now says "Items read at the same time" instead of "OCR workers" and "Added waiting per 1,000 items" instead of "Waiting for 1,000 items". (1.8.0)
+- An empty Traveler name box shows, in grey, the name read from the game at the last scan (for example "Aether (from the game)"), or "Read from the game" before your first scan. The box stays empty, so each scan reads the name again; type a name to use your own. (1.8.0)
+- Advanced shows the talent levels under the constellation while characters are scanned. (1.8.0)
 
 ### Scanning speed and reliability
 - **Auto scan speed** (the default for new installs): each weapon and artifact card, and each character screen, is read as soon as it has finished loading. (1.6.0, 1.6.1)
@@ -270,6 +280,7 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - Inventory tabs are confirmed by name before scanning. (1.5.0)
 - The character scan starts at party slot 1 (the saved slot-1 key is repaired). (1.5.1)
 - Scans start on the first press: the last scan's screenshots are cleared in the background. (1.5.1)
+- A scan started outside the Paimon menu opens it first (one Esc, or two from a screen such as the Inventory), so the Traveler's name is read from the right screen. If the menu still isn't recognised, the scan goes on and the error log says to start on the Paimon menu. This works on 16:9 screens; on others, still start on the Paimon menu. (1.8.0)
 
 ### Exported data
 - **Cryo Traveler** is scanned. (1.5.0)
@@ -279,6 +290,8 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - The Traveler no longer gets a made-up extra weapon, and starter weapons get their own ids. (1.5.1)
 - Equipped items keep their holder even when a portrait covers the "Equipped" bar. (1.6.0)
 - Long or cut-off character names are read correctly. (1.6.0)
+- **Read obtain dates** (new, off by default, in every look): reads the date each character joined your party from the Character Archive, a page at a time, stopping after Amber and going back to the Paimon menu. With Characters ticked, each character in the export gets `"obtained": "yyyy-MM-dd"`; with only this ticked, the dates go to their own `genshinData_obtained_<date>.json` file. The Traveler gets Amber's date, and characters you don't own are skipped. If it loses its place and three pages bring no new character, it stops and says so in the log. While it runs, Advanced and Classic show each character's name and date. With the option off, the export is exactly as before. Measured on 16:9 screens; elsewhere some dates may be missed, and the log says so. In Advanced it has its own box, and in Simple `Use standard settings` moved to the Materials row to make room. (1.8.0)
+- Characters holding a weapon below your minimum weapon rarity or level get their real weapon in the export, not a made-up 1★ starter weapon. This applies when characters are scanned with weapons equipped; spare weapons below the minimum are still left out. The weapon scan then goes through the whole list, so it takes a little longer if you keep many low weapons. (1.8.0)
 
 ### Game data and updates
 - **One Updates window** (`Options` → `Updates…`) for the app and the game data, with release notes, `Check now`, `Skip this version` and `Remind me later`. (1.7.0)
@@ -291,20 +304,6 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 ### Under the hood
 - Builds with the `dotnet` CLI (SDK-style projects, adapted from dmitry-shishkin's 1.4.11), plus an offline MSTest test project. (1.5.0)
 - Dead code, an unused library and the last compiler warnings removed. (1.6.0)
-
-### Not released yet
-- In Advanced and Classic, the options for Weapons, Artifacts or Characters are greyed out while that scan is unticked, and your values come back when you tick it again. Custom names grey out only when nothing in the scan uses them.
-- In every look, the Scan button is greyed out and reads "Nothing selected" until at least one thing to scan is ticked (Weapons, Artifacts, Characters, Read obtain dates, Dev items or Materials), so an empty scan can't start by accident.
-- Dark mode for Simple and Advanced: View → Theme → Light, Dark or Match Windows (follows the Windows app mode, also when you change it while the app is open). New installs start on Match Windows; existing ones stay light until you switch. The windows, menus, tooltips, the Updates window and the app's own popups go dark; Classic keeps its own look, and Windows' message boxes and folder picker stay as Windows draws them.
-- Tooltips reworded to say plainly what each option does, one idea per line and the same in every look, and most now stay up for 20 seconds instead of 5. The scan speed tooltip says "Items read at the same time" (and its hint "= reads 3 at once") and "Added waiting per 1,000 items" instead of "OCR workers" and "Waiting for 1,000 items".
-- Characters holding a weapon below your minimum weapon rarity or level now get their real weapon in the export, not a made-up 1★ starter weapon. This applies when characters are scanned with weapons equipped; spare weapons below the minimum are still left out. The weapon scan now goes through the whole list in that case, so it takes a little longer if you keep many low weapons.
-- An empty Traveler name box now shows, in grey, the name read from the game at the last scan (for example "Aether (from the game)"), or "Read from the game" before your first scan. The box stays empty, so each scan reads the name again; type a name to use your own.
-- New "Read obtain dates" option under Characters in all three looks (off by default). The scan opens the Character Archive from the Paimon menu and reads the date each character you own joined your party. With Characters ticked, the date goes on each character in the export as `"obtained": "yyyy-MM-dd"`. The option also works with Characters unticked, for reading only the dates: they're then written to their own file next to the export, `genshinData_obtained_<date>.json`, as `{"Amber": "2020-09-27", ...}`. The Traveler gets Amber's date, since she's the first character everyone gets. Characters you don't own are skipped. It was measured on 16:9 screens (such as 1920 × 1080); on other screen shapes some dates may be missed, and the log says so. With the option off, the export is exactly as before. Its tooltip explains this in short lines and stays up for 20 seconds.
-- In Simple, "Use standard settings" now sits at the end of the Materials row, to make room for the new option.
-- Reading obtain dates goes through the Character Archive a page at a time, finding its place by the names on the cards, so it reaches the end of a long list. It stops after Amber, the last character with the archive's default sort, and goes back to the Paimon menu. If it loses its place and three pages bring no character it hasn't read, it stops there and says so in the log. While it runs, the Character panel in Advanced and Classic shows each character's name and the date read.
-- A scan started outside the Paimon menu now opens it first (one Esc), so the Traveler's name is read from the right screen. From another screen, such as the Inventory, it takes two. If the menu still isn't recognised, the scan goes on and the error log says to start on the Paimon menu. On screens that aren't 16:9 you still need to start on the Paimon menu.
-- Advanced now shows the talent levels under the constellation while characters are scanned.
-- In Advanced, "Read obtain dates" has its own "Obtain dates" box under Characters, since it works without the character scan and stays usable when the Characters box is greyed out.
 
 ## AI-assisted development
 
