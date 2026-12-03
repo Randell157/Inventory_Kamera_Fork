@@ -9,9 +9,9 @@ namespace InventoryKamera
 	// Value is the setting's number: 0 for all, N for the first N. Bindable ("Value" + ValueChanged).
 	public sealed class HowManyControl : UserControl
 	{
-		internal readonly RadioButton AllChoice = new RadioButton(), OnlyChoice = new RadioButton();
+		internal readonly RadioButton AllChoice = new ThemedRadioButton(), OnlyChoice = new ThemedRadioButton();
 		internal readonly NumericUpDown Number = new NumericUpDown();
-		private readonly Label unit = new Label();
+		private readonly Label unit = new ThemedLabel();
 		private int value = HowMany.All;
 		private int lastOnly = 1;
 		private bool updating;
@@ -127,16 +127,22 @@ namespace InventoryKamera
 		protected override void OnPaint(PaintEventArgs e)
 		{
 			base.OnPaint(e);
+			bool dark = Theme.IsDarkFor(this);   // 1.8.0: palette A's stars in dark mode
+			Color on = dark ? Theme.Dark.StarOn : On, onDisabled = dark ? Theme.Dark.StarOnDisabled : OnDisabled, off = dark ? Theme.Dark.StarOff : Off;
 			using (var stars = StarFont)
 			{
 				for (int i = 0; i < Stars; i++)
-					TextRenderer.DrawText(e.Graphics, "★", stars, StarBounds(i), i < value ? (Enabled ? On : OnDisabled) : Off,
+					TextRenderer.DrawText(e.Graphics, "★", stars, StarBounds(i), i < value ? (Enabled ? on : onDisabled) : off,
 						TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 			}
 			var textBox = new Rectangle(StarBounds(Stars).Left + 4, 0, Width - StarBounds(Stars).Left - 4, Height);
-			TextRenderer.DrawText(e.Graphics, AdvancedText.Rarity(value), Font, textBox, Enabled ? ForeColor : SystemColors.GrayText, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+			TextRenderer.DrawText(e.Graphics, AdvancedText.Rarity(value), Font, textBox, Enabled ? ForeColor : dark ? Theme.Dark.Gray : SystemColors.GrayText, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
 			if (Focused && ShowFocusCues)
-				ControlPaint.DrawFocusRectangle(e.Graphics, new Rectangle(0, 0, StarBounds(Stars).Left, Height));
+			{
+				var focus = new Rectangle(0, 0, StarBounds(Stars).Left, Height);
+				if (dark) ControlPaint.DrawFocusRectangle(e.Graphics, focus, Theme.Dark.Text, BackColor);
+				else ControlPaint.DrawFocusRectangle(e.Graphics, focus);
+			}
 		}
 
 		protected override void OnMouseDown(MouseEventArgs e)

@@ -26,16 +26,16 @@ namespace InventoryKamera
 		private readonly Action restart;
 
 		// Inventory Kamera
-		internal readonly Label AppBadge = Badge(), AppYouHave = new Label(), AppLatest = new Label(), AppMessage = new Label();
+		internal readonly Label AppBadge = Badge(), AppYouHave = new ThemedLabel(), AppLatest = new ThemedLabel(), AppMessage = new ThemedLabel();
 		internal readonly LinkLabel AppHint = new LinkLabel();   // under the buttons: what Update does, then its progress or why it stopped
 		internal readonly TextBox Notes = new TextBox();
 		internal readonly Button Skip = new Button(), AppLater = new Button(), UpdateApp = new Button();
 		// Game data
-		internal readonly Label DataBadge = Badge(), DataHave = new Label(), DataNewest = new Label(), DataMessage = new Label();
+		internal readonly Label DataBadge = Badge(), DataHave = new ThemedLabel(), DataNewest = new ThemedLabel(), DataMessage = new ThemedLabel();
 		internal readonly Button DataLater = new Button(), UpdateData = new Button();
 		internal readonly LinkLabel DownloadAgain = new LinkLabel();
 		// Footer
-		internal readonly Label LastChecked = new Label();
+		internal readonly Label LastChecked = new ThemedLabel();
 		internal readonly CheckBox Daily = new ZoomCheckBox();
 		internal readonly Button CheckNow = new Button(), Close_ = new Button();
 
@@ -70,6 +70,7 @@ namespace InventoryKamera
 			BuildData();
 			BuildFooter();
 			ResumeLayout(true);
+			Theme.AttachPopup(this);   // 1.8.0: dark with Simple and Advanced
 
 			Shown += async (s, e) => { if (Result == null) await RunCheckAsync(); };
 			ShowResult(UpdateNotice.Last);
@@ -93,12 +94,12 @@ namespace InventoryKamera
 
 		#region Building
 
-		private static Label Badge() => new Label { Text = "New", AutoSize = true, BackColor = Blue, ForeColor = Color.White, Padding = new Padding(4, 0, 4, 1), Visible = false };
+		private static Label Badge() => new ThemedLabel { Text = "New", AutoSize = true, BackColor = Blue, ForeColor = Color.White, Padding = new Padding(4, 0, 4, 1), Visible = false };
 
 		private Panel Section(string title, Label badge, Rectangle bounds)
 		{
 			var panel = new Panel { Bounds = bounds, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
-			var heading = new Label { Text = title, AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(31, 58, 110), Location = new Point(10, 8) };
+			var heading = new ThemedLabel { Text = title, AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(31, 58, 110), Location = new Point(10, 8) };
 			panel.Controls.Add(heading);
 			badge.Location = new Point(10 + TextRenderer.MeasureText(title, heading.Font).Width + 4, 11);
 			panel.Controls.Add(badge);
@@ -108,7 +109,7 @@ namespace InventoryKamera
 
 		private static void Pair(Control parent, string caption, Label value, int y)
 		{
-			parent.Controls.Add(new Label { Text = caption, Bounds = new Rectangle(10, y, 100, 18) });
+			parent.Controls.Add(new ThemedLabel { Text = caption, Bounds = new Rectangle(10, y, 100, 18) });
 			value.SetBounds(112, y, 370, 18);
 			parent.Controls.Add(value);
 		}

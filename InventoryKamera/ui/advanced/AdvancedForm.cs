@@ -23,12 +23,12 @@ namespace InventoryKamera
 		internal readonly CheckBox LogScreenshots = new ZoomCheckBox(), EquipWeapons = new ZoomCheckBox(), EquipArtifacts = new ZoomCheckBox(), ObtainDates = new ZoomCheckBox();
 		private Label obtainDatesHint;
 		internal readonly ComboBox ScanSpeed = new ComboBox();
-		private readonly Label scanSpeedHint = new Label();
+		private readonly Label scanSpeedHint = new ThemedLabel();
 		internal ScanSpeedTips SpeedTips { get; private set; }
 		internal readonly TextBox OutputPath = new TextBox();
 		internal readonly StarRating WeaponRarity = new StarRating(), ArtifactRarity = new StarRating();
 		internal readonly NumericUpDown WeaponLevel = new NumericUpDown(), ArtifactLevel = new NumericUpDown();
-		internal readonly Label WeaponLevelNote = new Label(), ArtifactLevelNote = new Label();
+		internal readonly Label WeaponLevelNote = new ThemedLabel(), ArtifactLevelNote = new ThemedLabel();
 		internal readonly HowManyControl ArtifactPages = new HowManyControl("All artifact pages", "pages", 10);
 		internal readonly HowManyControl CharacterCount = new HowManyControl("All characters", "characters", 100);
 		internal readonly TextBox TravelerName = new TextBox(), WandererName = new TextBox(), Mannequin1Name = new TextBox(), Mannequin2Name = new TextBox();
@@ -36,8 +36,8 @@ namespace InventoryKamera
 		internal readonly Button OpenOptimizer = new Button();
 		internal readonly LinkLabel Status = new LinkLabel();
 		internal readonly GameDataLine GameData = new GameDataLine();
-		internal readonly Label ErrorTitle = new Label();
-		private readonly Label weaponCount = new Label(), weaponMax = new Label(), artifactCount = new Label(), artifactMax = new Label(), characterCount = new Label();
+		internal readonly Label ErrorTitle = new ThemedLabel();
+		private readonly Label weaponCount = new ThemedLabel(), weaponMax = new ThemedLabel(), artifactCount = new ThemedLabel(), artifactMax = new ThemedLabel(), characterCount = new ThemedLabel();
 		private readonly PictureBox gearPicture = new PictureBox(), characterPicture = new PictureBox();
 		private readonly TextBox gearText = new TextBox(), characterText = new TextBox();
 		internal readonly TextBox ErrorLog = new TextBox();
@@ -67,6 +67,7 @@ namespace InventoryKamera
 			BuildWeaponsGroup();
 			BuildArtifactsGroup();
 			BuildCharactersGroup();
+			BuildObtainDatesGroup();
 			BuildNamesGroup();
 			BuildRightColumn();
 
@@ -76,6 +77,8 @@ namespace InventoryKamera
 			Settings.PropertyChanged += SettingChanged;
 			ShowScanSpeed();
 			ShowSections();
+			Theme.Register(tips, this);
+			Theme.Attach(this);   // 1.8.0: dark mode
 		}
 
 		#region Building the window
@@ -101,11 +104,11 @@ namespace InventoryKamera
 			Controls.Add(menu);
 		}
 
-		private GroupBox weaponsGroup, artifactsGroup, charactersGroup, namesGroup;
+		private GroupBox weaponsGroup, artifactsGroup, charactersGroup, obtainDatesGroup, namesGroup;
 
 		private GroupBox Group(string text, Rectangle bounds)
 		{
-			var box = new GroupBox { Text = text, Bounds = bounds };
+			var box = new ThemedGroupBox { Text = text, Bounds = bounds };
 			box.Paint += PaintHighlightOutline;
 			Controls.Add(box);
 			return box;
@@ -113,7 +116,7 @@ namespace InventoryKamera
 
 		private static Label Caption(Control parent, string text, int x, int y, int width = 0)
 		{
-			var label = new Label { Text = text, Location = new Point(x, y), AutoSize = width == 0 };
+			var label = new ThemedLabel { Text = text, Location = new Point(x, y), AutoSize = width == 0 };
 			if (width > 0) label.Size = new Size(width, 18);
 			parent.Controls.Add(label);
 			return label;
@@ -229,27 +232,33 @@ namespace InventoryKamera
 
 		private void BuildCharactersGroup()
 		{
-			var group = charactersGroup = Group("Characters", new Rectangle(Left_, 302, Half, 126));
+			var group = charactersGroup = Group("Characters", new Rectangle(Left_, 302, Half, 80));
 			CharacterCount.Location = new Point(10, 22);
 			CharacterCount.AccessibleName = "Characters to scan";
 			Bind(CharacterCount, "Value", "NumOfCharToScan");
 			tips.SetToolTip(CharacterCount.OnlyChoice, TipText.CharacterCount);
 			group.Controls.Add(CharacterCount);
-			// 1.8.0 (mockup "obtain-dates", A): a third row, with its note under it.
+		}
+
+		// 1.8.0: its own box under Characters (the user's pick), since it works without Characters ticked
+		// and so is never greyed with that box. The checkbox, with its note under it.
+		private void BuildObtainDatesGroup()
+		{
+			var group = obtainDatesGroup = Group("Obtain dates", new Rectangle(Left_, 388, Half, 68));
 			ObtainDates.Text = ObtainDatesText.Label;
 			ObtainDates.AutoSize = true;
-			ObtainDates.Location = new Point(10, 76);
+			ObtainDates.Location = new Point(10, 20);
 			Bind(ObtainDates, "Checked", "ReadObtainDates");
 			tips.SetToolTip(ObtainDates, ObtainDatesText.Tip);
 			tips.AutoPopDelay = TipText.ShowMs;   // long enough to read a few lines
 			group.Controls.Add(ObtainDates);
-			obtainDatesHint = new Label { Text = ObtainDatesText.Hint, AutoSize = true, ForeColor = UserInterface.OkColor, Location = new Point(27, 100) };
+			obtainDatesHint = new ThemedLabel { Text = ObtainDatesText.Hint, AutoSize = true, ForeColor = UserInterface.OkColor, Location = new Point(27, 42) };
 			group.Controls.Add(obtainDatesHint);
 		}
 
 		private void BuildNamesGroup()
 		{
-			var group = namesGroup = Group("Custom names", new Rectangle(Left_, 436, 540, 92));
+			var group = namesGroup = Group("Custom names", new Rectangle(Left_, 462, 540, 90));
 			var places = new[] { ("Traveler", 10, 26), ("Wanderer", 280, 26), ("Mannequin (f)", 10, 58), ("Mannequin (m)", 280, 58) };
 			var names = Names;
 			for (int i = 0; i < names.Length; i++)
@@ -282,7 +291,7 @@ namespace InventoryKamera
 			StyleScanButton();
 			scan.Click += Scan_Click;
 			Controls.Add(scan);
-			Controls.Add(new Label { Text = "Press Enter in the game to stop a scan", ForeColor = SystemColors.GrayText, TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(Right_, 76, RightWidth, 18) });
+			Controls.Add(new ThemedLabel { Text = "Press Enter in the game to stop a scan", ForeColor = SystemColors.GrayText, TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(Right_, 76, RightWidth, 18) });
 
 			Status.SetBounds(Right_, 98, RightWidth, 20);
 			Status.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
@@ -295,13 +304,13 @@ namespace InventoryKamera
 
 			void Row(string text, int y, Label count, Label max)
 			{
-				Controls.Add(new Label { Text = text, Bounds = new Rectangle(Right_, y, 80, 18) });
+				Controls.Add(new ThemedLabel { Text = text, Bounds = new Rectangle(Right_, y, 80, 18) });
 				count.SetBounds(Right_ + 80, y, 52, 18);
 				count.TextAlign = ContentAlignment.TopRight;
 				count.Text = "0";
 				Controls.Add(count);
 				if (max == null) return;
-				Controls.Add(new Label { Text = "/", Bounds = new Rectangle(Right_ + 134, y, 12, 18) });
+				Controls.Add(new ThemedLabel { Text = "/", Bounds = new Rectangle(Right_ + 134, y, 12, 18) });
 				max.SetBounds(Right_ + 146, y, 60, 18);
 				max.Text = "?";
 				Controls.Add(max);
@@ -379,6 +388,7 @@ namespace InventoryKamera
 			EndHighlight();
 			Highlighted = GroupFor(section);
 			Highlighted.BackColor = HighlightFill;
+			if (Highlighted is ThemedGroupBox themed) themed.Outline = Theme.Dark.Accent;   // used only while dark
 			Highlighted.Invalidate();
 			ActiveControl = section == Section.Weapons ? WeaponRarity
 				: section == Section.Artifacts ? (Control)ArtifactRarity
@@ -395,6 +405,7 @@ namespace InventoryKamera
 			highlightTimer.Stop();
 			if (Highlighted == null) return;
 			Highlighted.BackColor = Color.Empty;   // back to the window's own colour
+			if (Highlighted is ThemedGroupBox themed) themed.Outline = Color.Empty;
 			Highlighted.Invalidate();
 			Highlighted = null;
 		}
@@ -445,7 +456,7 @@ namespace InventoryKamera
 			ScanSections.EnableContents(weaponsGroup, Settings.ScanWeapons);
 			ScanSections.EnableContents(artifactsGroup, Settings.ScanArtifacts);
 			ScanSections.EnableContents(charactersGroup, Settings.ScanCharacters);
-			ScanSections.Enable(true, ObtainDates, obtainDatesHint);   // obtain dates can be read on their own
+			// The Obtain dates box is never greyed: the dates can be read on their own.
 			ScanSections.EnableContents(namesGroup, ScanSections.NamesUsed(Settings));
 			foreach (var (box, _, key) in Names) CheckName(box, key);   // field colour follows Enabled
 			ShowScanButton();

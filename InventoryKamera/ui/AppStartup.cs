@@ -73,6 +73,15 @@ namespace InventoryKamera
 				settings.Look = (int)look;
 				settings.Save();
 			}
+			// 1.8.0: a new install follows the Windows app mode; existing settings stay light until changed.
+			var theme = Theme.Stored(settings.Theme, hadSettings);
+			if (settings.Theme != (int)theme)
+			{
+				Logger.Info("{0}: theme set to {1}", hadSettings ? "Existing settings" : "New install", Theme.MenuText(theme));
+				settings.Theme = (int)theme;
+				settings.Save();
+			}
+
 			if (!hadSettings && !settings.LooksHintShown)
 			{
 				settings.LooksHintShown = true;   // a new install starts on Simple: nothing to point out

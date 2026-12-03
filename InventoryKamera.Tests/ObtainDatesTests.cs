@@ -2,6 +2,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 
@@ -116,6 +118,23 @@ namespace InventoryKamera.Tests
 						Assert.IsTrue(box.Enabled, look + ": usable while Characters is scanned");
 					}
 					Assert.IsTrue(SetVisible(simple.ObtainDates), "Simple: shown under Characters");
+
+					// Advanced (the user's pick, 2026-12-03): its own box under Characters, not inside it.
+					var characters = Field<GroupBox>(advanced, "charactersGroup");
+					var own = Field<GroupBox>(advanced, "obtainDatesGroup");
+					Assert.AreSame(own, advanced.ObtainDates.Parent, "Advanced: in its own box");
+					Assert.AreSame(own, Field<Label>(advanced, "obtainDatesHint").Parent, "Advanced: its note too");
+					Assert.AreEqual("Obtain dates", own.Text);
+					Assert.IsTrue(own.Top > characters.Bottom, "Advanced: under the Characters box");
+					var groups = advanced.Controls.OfType<GroupBox>().ToList();
+					foreach (var g in groups)
+					{
+						Assert.IsTrue(advanced.ClientRectangle.Contains(g.Bounds), g.Text + " inside the window");
+						foreach (var other in groups)
+							Assert.IsTrue(g == other || !g.Bounds.IntersectsWith(other.Bounds), g.Text + " overlaps " + other.Text);
+						foreach (Control c in g.Controls)
+							Assert.IsTrue(new Rectangle(Point.Empty, g.Size).Contains(c.Bounds), $"{g.Text}: {c.Text} fits in its box");
+					}
 
 					advanced.ObtainDates.Checked = true;   // as a click would
 					Assert.IsTrue(settings.ReadObtainDates);

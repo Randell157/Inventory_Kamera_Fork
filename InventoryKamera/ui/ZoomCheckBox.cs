@@ -49,7 +49,8 @@ namespace InventoryKamera
 
 		protected override void OnPaint(PaintEventArgs e)
 		{
-			if (!Zoomed) { base.OnPaint(e); return; }
+			bool dark = Theme.IsDarkFor(this);   // 1.8.0: drawn by the app in dark mode, at every zoom
+			if (!Zoomed && !dark) { base.OnPaint(e); return; }
 
 			var g = e.Graphics;
 			if (BackColor.A < 255) ButtonRenderer.DrawParentBackground(g, ClientRectangle, this);
@@ -58,17 +59,20 @@ namespace InventoryKamera
 			var inside = new Rectangle(Padding.Left, Padding.Top, ClientSize.Width - Padding.Horizontal, ClientSize.Height - Padding.Vertical);
 			var glyph = GlyphSize;
 			var square = new Rectangle(inside.Left, inside.Top + (inside.Height - glyph.Height) / 2, glyph.Width, glyph.Height);
-			Glyphs.Draw(g, square, Dpi, State);
+			if (dark) Glyphs.DrawSmooth(g, square, Glyphs.DarkLook(State, hot));
+			else Glyphs.Draw(g, square, Dpi, State);
 
 			int textLeft = square.Right + Gap;
 			var textArea = new Rectangle(textLeft, inside.Top, Math.Max(0, inside.Right - textLeft), inside.Height);
 			var flags = TextFlags | (ShowKeyboardCues ? 0 : TextFormatFlags.HidePrefix);
-			TextRenderer.DrawText(g, Text, Font, textArea, Enabled ? ForeColor : SystemColors.GrayText, flags);
+			TextRenderer.DrawText(g, Text, Font, textArea, Enabled ? ForeColor : dark ? Theme.Dark.Gray : SystemColors.GrayText, flags);
 
 			if (Focused && ShowFocusCues)
 			{
 				var used = TextRenderer.MeasureText(g, Text, Font, textArea.Size, flags);
-				ControlPaint.DrawFocusRectangle(g, new Rectangle(textLeft, textArea.Top + (textArea.Height - used.Height) / 2, Math.Min(used.Width, textArea.Width), used.Height));
+				var focus = new Rectangle(textLeft, textArea.Top + (textArea.Height - used.Height) / 2, Math.Min(used.Width, textArea.Width), used.Height);
+				if (dark) ControlPaint.DrawFocusRectangle(g, focus, Theme.Dark.Text, BackColor);
+				else ControlPaint.DrawFocusRectangle(g, focus);
 			}
 		}
 
@@ -86,10 +90,10 @@ namespace InventoryKamera
 			}
 		}
 
-		protected override void OnMouseEnter(EventArgs e) { hot = true; base.OnMouseEnter(e); if (Zoomed) Invalidate(); }
-		protected override void OnMouseLeave(EventArgs e) { hot = false; pressed = false; base.OnMouseLeave(e); if (Zoomed) Invalidate(); }
-		protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) pressed = true; base.OnMouseDown(e); if (Zoomed) Invalidate(); }
-		protected override void OnMouseUp(MouseEventArgs e) { pressed = false; base.OnMouseUp(e); if (Zoomed) Invalidate(); }
+		protected override void OnMouseEnter(EventArgs e) { hot = true; base.OnMouseEnter(e); if (Zoomed || Theme.IsDarkFor(this)) Invalidate(); }
+		protected override void OnMouseLeave(EventArgs e) { hot = false; pressed = false; base.OnMouseLeave(e); if (Zoomed || Theme.IsDarkFor(this)) Invalidate(); }
+		protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) pressed = true; base.OnMouseDown(e); if (Zoomed || Theme.IsDarkFor(this)) Invalidate(); }
+		protected override void OnMouseUp(MouseEventArgs e) { pressed = false; base.OnMouseUp(e); if (Zoomed || Theme.IsDarkFor(this)) Invalidate(); }
 
 		// Windows' themed checkbox images for a given DPI (Windows 10 1703 and later). Without themes or on
 		// older Windows, a plain square drawn at the same size.
@@ -130,6 +134,20 @@ namespace InventoryKamera
 				internal bool Dash;        // half-ticked
 			}
 			private static readonly Dictionary<CheckBoxState, Look> looks = new Dictionary<CheckBoxState, Look>();
+
+			// 1.8.0: the square in dark mode (palette A): a dark box with a light border, filled with the accent
+			// blue and a dark tick when ticked.
+			internal static Look DarkLook(CheckBoxState state, bool hot)
+			{
+				bool disabled = state == CheckBoxState.UncheckedDisabled || state == CheckBoxState.CheckedDisabled || state == CheckBoxState.MixedDisabled;
+				bool marked = state >= CheckBoxState.CheckedNormal;
+				bool rounded = LookOf(CheckBoxState.UncheckedNormal)?.Rounded ?? true;
+				if (!marked)
+					return new Look { Fill = global::InventoryKamera.Theme.Dark.CheckBack, Border = disabled ? global::InventoryKamera.Theme.Dark.Disabled : hot ? global::InventoryKamera.Theme.Dark.CheckBorderHot : global::InventoryKamera.Theme.Dark.CheckBorder, Rounded = rounded };
+				var fill = disabled ? global::InventoryKamera.Theme.Dark.Disabled : global::InventoryKamera.Theme.Dark.Accent;
+				return new Look { Fill = fill, Border = fill, Mark = global::InventoryKamera.Theme.Dark.Back, Rounded = rounded,
+					Dash = state >= CheckBoxState.MixedNormal && state <= CheckBoxState.MixedDisabled };
+			}
 			private static readonly Color Behind = Color.FromArgb(240, 240, 240);
 
 			// Null without themes (then the plain square is drawn).

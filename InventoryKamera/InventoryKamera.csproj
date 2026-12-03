@@ -111,6 +111,8 @@
     <Compile Include="ui\HelpMenu.cs" />
     <Compile Include="ui\ObtainDatesText.cs" />
     <Compile Include="ui\TipText.cs" />
+    <Compile Include="ui\Theme.cs" />
+    <Compile Include="ui\ThemedControls.cs" />
     <Compile Include="ui\ScanSections.cs" />
     <Compile Include="ui\TravelerHint.cs" />
     <Compile Include="ui\Zoom.cs" />

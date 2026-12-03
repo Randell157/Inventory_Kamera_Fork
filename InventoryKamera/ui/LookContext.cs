@@ -46,6 +46,7 @@ namespace InventoryKamera
 			Current = this;
 			Logger.Info("Inventory Kamera version {0}", VersionText);
 			AppStartup.PrepareSettings();
+			Theme.Watch();   // 1.8.0: light or dark, before the first window is made
 			CleanUpLastUpdate();
 			Show(Looks.Shown((Look)Properties.Settings.Default.Look));
 		}

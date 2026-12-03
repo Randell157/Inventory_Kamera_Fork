@@ -23,7 +23,7 @@ namespace InventoryKamera
 		internal readonly Button OpenOptimizer = new Button();
 		internal readonly LinkLabel Status = new LinkLabel();
 		internal readonly GameDataLine GameData = new GameDataLine();
-		internal readonly Label Counts = new Label();
+		internal readonly Label Counts = new ThemedLabel();
 		internal readonly ProgressBar Progress = new ProgressBar();
 		internal readonly LinkLabel Errors = new LinkLabel();
 		internal readonly LinkLabel WeaponsLine = new LinkLabel(), ArtifactsLine = new LinkLabel(), CharactersLine = new LinkLabel(), UseStandard = new LinkLabel();
@@ -49,14 +49,14 @@ namespace InventoryKamera
 			BuildWhatToScan();
 
 			var game = Group("Your game", 236, 104);
-			game.Controls.Add(new Label { Text = "Traveler's name", AutoSize = true, Location = new Point(10, 25) });
+			game.Controls.Add(new ThemedLabel { Text = "Traveler's name", AutoSize = true, Location = new Point(10, 25) });
 			TravelerName.SetBounds(112, 22, 196, 23);
 			TravelerName.DataBindings.Add(new Binding("Text", Properties.Settings.Default, "TravelerName", true, DataSourceUpdateMode.OnPropertyChanged));
 			TravelerName.TextChanged += (s, e) => CheckTravelerName();
 			game.Controls.Add(TravelerName);
 			TravelerHint.Attach(TravelerName);
-			game.Controls.Add(new Label { Text = "Empty: read it from the game", AutoSize = true, ForeColor = SystemColors.GrayText, Location = new Point(110, 47) });
-			game.Controls.Add(new Label { Text = "Save exports to", AutoSize = true, Location = new Point(10, 74) });
+			game.Controls.Add(new ThemedLabel { Text = "Empty: read it from the game", AutoSize = true, ForeColor = SystemColors.GrayText, Location = new Point(110, 47) });
+			game.Controls.Add(new ThemedLabel { Text = "Save exports to", AutoSize = true, Location = new Point(10, 74) });
 			OutputPath.SetBounds(112, 71, 120, 23);
 			OutputPath.DataBindings.Add(new Binding("Text", Properties.Settings.Default, "OutputPath", true, DataSourceUpdateMode.OnPropertyChanged));
 			game.Controls.Add(OutputPath);
@@ -76,7 +76,7 @@ namespace InventoryKamera
 			StyleScanButton();
 			scan.Click += Scan_Click;
 			Controls.Add(scan);
-			Controls.Add(new Label { Text = "Press Enter in the game to stop a scan", ForeColor = SystemColors.GrayText, TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(Edge, 392, Inner, 18) });
+			Controls.Add(new ThemedLabel { Text = "Press Enter in the game to stop a scan", ForeColor = SystemColors.GrayText, TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(Edge, 392, Inner, 18) });
 
 			Status.SetBounds(Edge, 416, Inner, 20);
 			Status.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
@@ -99,7 +99,7 @@ namespace InventoryKamera
 			Errors.LinkClicked += (s, e) => OpenLog();
 			Controls.Add(Errors);
 
-			Controls.Add(new Label { Text = Looks.MoreOptionsText, ForeColor = SystemColors.GrayText, Bounds = new Rectangle(Edge, 496, Inner, 18) });
+			Controls.Add(new ThemedLabel { Text = Looks.MoreOptionsText, ForeColor = SystemColors.GrayText, Bounds = new Rectangle(Edge, 496, Inner, 18) });
 			openFolder.Text = "Open export folder";
 			openFolder.SetBounds(Edge, 518, 155, 28);
 			openFolder.Click += (s, e) => ScanWindows.OpenFolder(OutputPath.Text);
@@ -118,6 +118,8 @@ namespace InventoryKamera
 			FormClosing += (s, e) => { Properties.Settings.Default.Save(); ScanSession.RemoveHotkey(); };
 
 			ShowScan();
+			Theme.Register(tips, this);
+			Theme.Attach(this);   // 1.8.0: dark mode
 		}
 
 		private void BuildMenu()
@@ -247,7 +249,7 @@ namespace InventoryKamera
 
 		private GroupBox Group(string text, int top, int height)
 		{
-			var box = new GroupBox { Text = text, Bounds = new Rectangle(Edge, top, Inner, height) };
+			var box = new ThemedGroupBox { Text = text, Bounds = new Rectangle(Edge, top, Inner, height) };
 			Controls.Add(box);
 			return box;
 		}

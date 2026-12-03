@@ -32,6 +32,24 @@ namespace InventoryKamera
 			}
 			view.DropDownItems.Add(zoom);
 
+			// 1.8.0: Light / Dark / Match Windows, for Simple and Advanced (Classic keeps its own look).
+			if (current != Look.Classic)
+			{
+				var theme = new ToolStripMenuItem("Theme");
+				foreach (var choice in new[] { ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.MatchWindows })
+				{
+					var item = new ToolStripMenuItem(Theme.MenuText(choice)) { Tag = choice };
+					item.Click += (s, e) => Theme.Set(choice);
+					theme.DropDownItems.Add(item);
+				}
+				theme.DropDownOpening += (s, e) =>
+				{
+					foreach (ToolStripMenuItem item in theme.DropDownItems) item.Checked = (ThemeChoice)item.Tag == Theme.Choice;
+				};
+				view.DropDownItems.Add(new ToolStripSeparator());
+				view.DropDownItems.Add(theme);
+			}
+
 			view.DropDownOpening += (s, e) =>
 			{
 				foreach (var item in view.DropDownItems.OfType<ToolStripMenuItem>().Where(i => i.Tag is Look))

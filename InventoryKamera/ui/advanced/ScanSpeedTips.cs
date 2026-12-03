@@ -24,6 +24,8 @@ namespace InventoryKamera
 			box.DrawMode = DrawMode.OwnerDrawFixed;
 			box.DrawItem += DrawItem;
 			box.DropDownClosed += (s, e) => { choice.Hide(box); shownChoice = -1; };
+			Theme.Register(current, box);   // 1.8.0: drawn dark in dark mode
+			Theme.Register(choice, box);
 		}
 
 		// The tooltip of the chosen speed, on the box and its label and hint.

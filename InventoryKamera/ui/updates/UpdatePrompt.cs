@@ -103,7 +103,7 @@ namespace InventoryKamera
 
 			void Add(string text, Font font, Color color, int before, int indent = 0)
 			{
-				var label = new Label { Text = text, Font = font, ForeColor = color, AutoSize = true, UseMnemonic = false };
+				var label = new ThemedLabel { Text = text, Font = font, ForeColor = color, AutoSize = true, UseMnemonic = false };
 				Controls.Add(label);
 				lines.Add((label, before, indent));
 			}
@@ -138,6 +138,7 @@ namespace InventoryKamera
 			}
 			Arrange(1f);
 			ResumeLayout(true);
+			Theme.AttachPopup(this);   // 1.8.0: dark with Simple and Advanced
 		}
 
 		// Lays the lines out top-down and the buttons right to left. Again after each zoom: zoomed text
