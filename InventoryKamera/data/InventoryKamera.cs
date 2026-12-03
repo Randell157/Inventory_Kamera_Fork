@@ -162,6 +162,13 @@ namespace InventoryKamera
 			GenshinProcesor.RestartEngines();
 
 
+			// 1.8.0: start on the Paimon menu, where the Traveler's name is read and every scan below begins.
+			// The menu was measured on 16:9 screens only; other shapes keep the old rule (start on the menu). If it
+			// isn't recognised the scan goes on as before (a menu drawn differently mustn't block every scan), with
+			// an error saying why the results may be off.
+			if (Navigation.GetAspectRatio() == new System.Drawing.Size(16, 9) && !ArchiveWalker.EnsurePaimonMenu(ArchiveWalker.Live()))
+				UserInterface.AddError("Couldn't find the Paimon menu at the start of the scan, so the Traveler's name and the scans may be off. Start the scan on the Paimon menu.");
+
 			// Assign Traveler's custom name
 			GenshinProcesor.AssignTravelerName(Properties.Settings.Default.TravelerName);
 
@@ -240,14 +247,18 @@ namespace InventoryKamera
 			// Wait for Image Processors to finish
 			AwaitProcessors();
 
-			// After the workers: they share the OCR engines with the date reader.
-			if (Properties.Settings.Default.ScanCharacters && Properties.Settings.Default.ReadObtainDates)
+			// After the workers: they share the OCR engines with the date reader. Runs without the character
+			// scan too; then ScanSession writes the dates to a file of their own.
+			if (ObtainDatesFile.Walks(Properties.Settings.Default.ScanCharacters, Properties.Settings.Default.ReadObtainDates))
 			{
 				Logger.Info("Reading obtain dates...");
 				UserInterface.SetProgramStatus("Reading obtain dates…");
 				try
 				{
 					ObtainDates = ArchiveWalker.Walk(ArchiveWalker.Live(), DateTime.Today).Dates;
+					// Shown in the popup's error count: with Characters off this is the whole scan.
+					if (ObtainDates.Count == 0) UserInterface.AddError("No obtain dates were read: the Character Archive didn't open or showed no dates. See the log.");
+					if (Properties.Settings.Default.ScanCharacters) ArchiveWalker.AddDates(Characters, ObtainDates);
 				}
 				catch (ThreadAbortException) { }
 				catch (Exception ex)

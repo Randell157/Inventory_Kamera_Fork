@@ -116,6 +116,9 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("Amber", ArchiveReader.MatchNameLine("Ji Amber"));
 			Assert.AreEqual("Vesna", ArchiveReader.MatchNameLine("Vesna"));
 			Assert.AreEqual("", ArchiveReader.MatchNameLine("Jean Amber"), "a whole word in front isn't a scrap");
+			// Live scan 2 Dec: a three-letter scrap, dropped because an exact name follows.
+			Assert.AreEqual("Amber", ArchiveReader.MatchNameLine("ver Amber"));
+			Assert.AreEqual("", ArchiveReader.MatchNameLine("ver Ambr"), "after a longer scrap only an exact name counts");
 			Assert.AreEqual("", ArchiveReader.MatchNameLine("J"));
 			Assert.AreEqual("", ArchiveReader.MatchNameLine(""));
 		});

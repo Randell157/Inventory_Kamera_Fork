@@ -9,17 +9,30 @@ namespace InventoryKamera
 	internal static class ScanSections
 	{
 		// The settings that decide which sections are on.
-		private static readonly string[] Triggers = { "ScanWeapons", "ScanArtifacts", "ScanCharacters", "EquipWeapons", "EquipArtifacts" };
+		private static readonly string[] Triggers = { "ScanWeapons", "ScanArtifacts", "ScanCharacters", "EquipWeapons", "EquipArtifacts", "ReadObtainDates",
+			"ScanCharDevItems", "ScanMaterials" };
 
 		internal static bool Affects(string setting) => Array.IndexOf(Triggers, setting) >= 0;
 
-		// The custom names feed the character list, which the character scan reads and which matches
-		// equipped weapons and artifacts to their owners. So they're needed while any of those runs.
-		internal static bool NamesUsed(bool characters, bool weapons, bool equipWeapons, bool artifacts, bool equipArtifacts) =>
-			characters || (weapons && equipWeapons) || (artifacts && equipArtifacts);
+		// The custom names feed the character list, which the character scan reads, which matches equipped
+		// weapons and artifacts to their owners, and which the obtain-date reader matches archive names to.
+		// So they're needed while any of those runs.
+		internal static bool NamesUsed(bool characters, bool weapons, bool equipWeapons, bool artifacts, bool equipArtifacts, bool obtainDates = false) =>
+			characters || (weapons && equipWeapons) || (artifacts && equipArtifacts) || obtainDates;
 
 		internal static bool NamesUsed(Properties.Settings s) =>
-			NamesUsed(s.ScanCharacters, s.ScanWeapons, s.EquipWeapons, s.ScanArtifacts, s.EquipArtifacts);
+			NamesUsed(s.ScanCharacters, s.ScanWeapons, s.EquipWeapons, s.ScanArtifacts, s.EquipArtifacts, s.ReadObtainDates);
+
+		// 1.8.0: Scan is greyed while nothing is ticked, so a click can't start a scan that reads nothing
+		// (an empty scan used to write an empty GOOD file over the last one in the same minute).
+		internal static bool AnythingToScan(bool weapons, bool artifacts, bool characters, bool devItems, bool materials, bool obtainDates) =>
+			weapons || artifacts || characters || devItems || materials || obtainDates;
+
+		internal static bool AnythingToScan(Properties.Settings s) =>
+			AnythingToScan(s.ScanWeapons, s.ScanArtifacts, s.ScanCharacters, s.ScanCharDevItems, s.ScanMaterials, s.ReadObtainDates);
+
+		// What a greyed Scan button says (Windows shows no tooltip on a disabled button).
+		internal const string NothingSelected = "Nothing selected";
 
 		// Greys a box's contents but not the box itself, so its title stays readable.
 		internal static void EnableContents(Control box, bool on)

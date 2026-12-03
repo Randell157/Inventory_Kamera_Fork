@@ -96,7 +96,12 @@ namespace InventoryKamera
         /// <summary>
         /// Text for the scan-complete popup: what was exported, where, and how many errors were reported.
         /// </summary>
-        internal string CompletionSummary(string outputFile, int errorCount)
+        // Nothing for the GOOD file: no section was scanned or read anything.
+        internal bool IsEmpty => (Characters?.Count ?? 0) + (Weapons?.Count ?? 0) + (Artifacts?.Count ?? 0) + (Materials?.Count ?? 0) == 0;
+
+        // outputFile is null when no GOOD file was written (1.8.0: obtain dates alone). datesFile is the
+        // separate obtain dates file, when there is one.
+        internal string CompletionSummary(string outputFile, int errorCount, string datesFile = null, int dateCount = 0)
         {
             var parts = new List<string>();
             void Add(int count, string one, string many) { if (count > 0) parts.Add($"{count} {(count == 1 ? one : many)}"); }
@@ -104,17 +109,19 @@ namespace InventoryKamera
             Add(Weapons?.Count ?? 0, "weapon", "weapons");
             Add(Artifacts?.Count ?? 0, "artifact", "artifacts");
             Add(Materials?.Count ?? 0, "material", "materials");
+            if (datesFile != null) Add(dateCount, "obtain date", "obtain dates");
 
             var lines = new List<string>
             {
                 parts.Count > 0 ? "Exported: " + string.Join(", ", parts) : "Nothing was exported.",
                 "",
-                "File: " + Path.GetFileName(outputFile),
-                "Folder: " + Path.GetDirectoryName(outputFile),
-                "",
-                errorCount == 0 ? "No errors."
-                    : $"{errorCount} {(errorCount == 1 ? "error" : "errors")}: see the error log in the window.",
             };
+            if (outputFile != null) lines.Add("File: " + Path.GetFileName(outputFile));
+            if (datesFile != null) lines.Add((outputFile != null ? "Obtain dates file: " : "File: ") + Path.GetFileName(datesFile));
+            lines.Add("Folder: " + Path.GetDirectoryName(outputFile ?? datesFile));
+            lines.Add("");
+            lines.Add(errorCount == 0 ? "No errors."
+                : $"{errorCount} {(errorCount == 1 ? "error" : "errors")}: see the error log in the window.");
             return string.Join(Environment.NewLine, lines);
         }
 

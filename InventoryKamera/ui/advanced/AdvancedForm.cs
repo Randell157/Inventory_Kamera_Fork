@@ -20,7 +20,8 @@ namespace InventoryKamera
 
 		private readonly MenuStrip menu = new MenuStrip();
 		internal readonly CheckBox Weapons = new ZoomCheckBox(), Artifacts = new ZoomCheckBox(), Characters = new ZoomCheckBox(), DevItems = new ZoomCheckBox(), Materials = new ZoomCheckBox();
-		internal readonly CheckBox LogScreenshots = new ZoomCheckBox(), EquipWeapons = new ZoomCheckBox(), EquipArtifacts = new ZoomCheckBox();
+		internal readonly CheckBox LogScreenshots = new ZoomCheckBox(), EquipWeapons = new ZoomCheckBox(), EquipArtifacts = new ZoomCheckBox(), ObtainDates = new ZoomCheckBox();
+		private Label obtainDatesHint;
 		internal readonly ComboBox ScanSpeed = new ComboBox();
 		private readonly Label scanSpeedHint = new Label();
 		internal ScanSpeedTips SpeedTips { get; private set; }
@@ -84,9 +85,9 @@ namespace InventoryKamera
 			var file = new ToolStripMenuItem("File");
 			file.DropDownItems.Add("Quit", null, (s, e) => Application.Exit());
 			var options = new ToolStripMenuItem("Options");
-			options.DropDownItems.Add(GameKeys.MenuItem("Inventory Key", "InventoryKey", "Key to open inventory", () => (int)Navigation.inventoryKey));
-			options.DropDownItems.Add(GameKeys.MenuItem("Character Screen Key", "CharacterKey", "Key to open the character screen", () => (int)Navigation.characterKey));
-			options.DropDownItems.Add(GameKeys.MenuItem("Character Slot 1 Key", "slot1Key", "Key to switch to party slot 1", () => (int)Navigation.slotOneKey));
+			options.DropDownItems.Add(GameKeys.MenuItem("Inventory Key", "InventoryKey", TipText.InventoryKey, () => (int)Navigation.inventoryKey));
+			options.DropDownItems.Add(GameKeys.MenuItem("Character Screen Key", "CharacterKey", TipText.CharacterKey, () => (int)Navigation.characterKey));
+			options.DropDownItems.Add(GameKeys.MenuItem("Character Slot 1 Key", "slot1Key", TipText.SlotOneKey, () => (int)Navigation.slotOneKey));
 			options.DropDownItems.Add(new ToolStripSeparator());
 			var update = new ToolStripMenuItem("Updates…");
 			update.Click += (s, e) => UpdatesForm.ShowFor(this);
@@ -136,7 +137,7 @@ namespace InventoryKamera
 				group.Controls.Add(box);
 				x += text.Length * 7 + 34;
 			}
-			tips.SetToolTip(DevItems, "Character development items");
+			tips.SetToolTip(DevItems, TipText.DevItems);
 
 			var delayLabel = Caption(group, "Delay per item", 10, 55);
 			ScanSpeed.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -169,7 +170,7 @@ namespace InventoryKamera
 			LogScreenshots.AutoSize = true;
 			LogScreenshots.Location = new Point(10, 114);
 			Bind(LogScreenshots, "Checked", "LogScreenshots");
-			tips.SetToolTip(LogScreenshots, "Saves every screenshot to the logging folder, not only the ones that failed. Slower; for reporting a problem.");
+			tips.SetToolTip(LogScreenshots, TipText.LogScreenshots);
 			group.Controls.Add(LogScreenshots);
 		}
 
@@ -204,6 +205,7 @@ namespace InventoryKamera
 			EquipWeapons.AutoSize = true;
 			EquipWeapons.Location = new Point(10, 88);
 			Bind(EquipWeapons, "Checked", "EquipWeapons");
+			tips.SetToolTip(EquipWeapons, TipText.EquipWeapons);
 			group.Controls.Add(EquipWeapons);
 		}
 
@@ -215,28 +217,39 @@ namespace InventoryKamera
 			ArtifactPages.Location = new Point(10, 110);
 			ArtifactPages.AccessibleName = "Artifact pages to scan";
 			Bind(ArtifactPages, "Value", "SortByObtained");
-			tips.SetToolTip(ArtifactPages.OnlyChoice, "Scans that many pages of your newest artifacts.");
+			tips.SetToolTip(ArtifactPages.OnlyChoice, TipText.ArtifactPages);
 			group.Controls.Add(ArtifactPages);
 			EquipArtifacts.Text = "Equip artifacts to their owners";
 			EquipArtifacts.AutoSize = true;
 			EquipArtifacts.Location = new Point(10, 172);
 			Bind(EquipArtifacts, "Checked", "EquipArtifacts");
+			tips.SetToolTip(EquipArtifacts, TipText.EquipArtifacts);
 			group.Controls.Add(EquipArtifacts);
 		}
 
 		private void BuildCharactersGroup()
 		{
-			var group = charactersGroup = Group("Characters", new Rectangle(Left_, 302, Half, 82));
+			var group = charactersGroup = Group("Characters", new Rectangle(Left_, 302, Half, 126));
 			CharacterCount.Location = new Point(10, 22);
 			CharacterCount.AccessibleName = "Characters to scan";
 			Bind(CharacterCount, "Value", "NumOfCharToScan");
-			tips.SetToolTip(CharacterCount.OnlyChoice, "Scans that many characters, starting from the first in your list.");
+			tips.SetToolTip(CharacterCount.OnlyChoice, TipText.CharacterCount);
 			group.Controls.Add(CharacterCount);
+			// 1.8.0 (mockup "obtain-dates", A): a third row, with its note under it.
+			ObtainDates.Text = ObtainDatesText.Label;
+			ObtainDates.AutoSize = true;
+			ObtainDates.Location = new Point(10, 76);
+			Bind(ObtainDates, "Checked", "ReadObtainDates");
+			tips.SetToolTip(ObtainDates, ObtainDatesText.Tip);
+			tips.AutoPopDelay = TipText.ShowMs;   // long enough to read a few lines
+			group.Controls.Add(ObtainDates);
+			obtainDatesHint = new Label { Text = ObtainDatesText.Hint, AutoSize = true, ForeColor = UserInterface.OkColor, Location = new Point(27, 100) };
+			group.Controls.Add(obtainDatesHint);
 		}
 
 		private void BuildNamesGroup()
 		{
-			var group = namesGroup = Group("Custom names", new Rectangle(Left_, 392, 540, 92));
+			var group = namesGroup = Group("Custom names", new Rectangle(Left_, 436, 540, 92));
 			var places = new[] { ("Traveler", 10, 26), ("Wanderer", 280, 26), ("Mannequin (f)", 10, 58), ("Mannequin (m)", 280, 58) };
 			var names = Names;
 			for (int i = 0; i < names.Length; i++)
@@ -252,7 +265,7 @@ namespace InventoryKamera
 					box.Leave += (s, e) => { if (string.IsNullOrWhiteSpace(box.Text)) box.Text = CustomNames.OrDefault(setting, box.Text); };
 				group.Controls.Add(box);
 			}
-			tips.SetToolTip(TravelerName, "Empty: read it from the game");
+			tips.SetToolTip(TravelerName, TipText.TravelerNameEmpty);
 			TravelerHint.Attach(TravelerName);
 		}
 
@@ -325,7 +338,7 @@ namespace InventoryKamera
 			OpenOptimizer.Text = "Open Genshin Optimizer";
 			OpenOptimizer.SetBounds(Right_ + 132, 524, 156, 28);
 			OpenOptimizer.Enabled = ScanSession.Data?.HasData == true;
-			tips.SetToolTip(OpenOptimizer, "Copies the last scan and opens Genshin Optimizer. Available after a scan.");
+			tips.SetToolTip(OpenOptimizer, TipText.OpenOptimizer);
 			OpenOptimizer.Click += (s, e) => ScanWindows.OpenOptimizer(new GOOD(ScanSession.Data));
 			Controls.Add(OpenOptimizer);
 		}
@@ -432,8 +445,19 @@ namespace InventoryKamera
 			ScanSections.EnableContents(weaponsGroup, Settings.ScanWeapons);
 			ScanSections.EnableContents(artifactsGroup, Settings.ScanArtifacts);
 			ScanSections.EnableContents(charactersGroup, Settings.ScanCharacters);
+			ScanSections.Enable(true, ObtainDates, obtainDatesHint);   // obtain dates can be read on their own
 			ScanSections.EnableContents(namesGroup, ScanSections.NamesUsed(Settings));
 			foreach (var (box, _, key) in Names) CheckName(box, key);   // field colour follows Enabled
+			ShowScanButton();
+		}
+
+		// Greyed while a scan runs, and while nothing is ticked (1.8.0).
+		private void ShowScanButton()
+		{
+			if (ScanSession.IsRunning) return;   // "Scanning…" until ScanStopped
+			bool any = ScanSections.AnythingToScan(Settings);
+			scan.Enabled = any;
+			scan.Text = any ? "Scan Genshin" : ScanSections.NothingSelected;
 		}
 
 		// Yellow when a name is another character's (as in Classic); its own default and an empty box stay white.
@@ -443,8 +467,8 @@ namespace InventoryKamera
 			// Greyed (1.8.0): the standard disabled field colour, since a set BackColor would stay white or yellow.
 			box.BackColor = !box.Enabled ? SystemColors.Control : clash ? Color.Yellow : SystemColors.Window;
 			tips.SetToolTip(box, clash
-				? $"{box.Text} already exists as a character's name.\nThis may affect equipping items to characters and is not fully supported yet."
-				: key == "traveler" ? "Empty: read it from the game" : null);
+				? TipText.NameClash(box.Text)
+				: key == "traveler" ? TipText.TravelerNameEmpty : null);
 		}
 
 		#region The scan
@@ -540,8 +564,7 @@ namespace InventoryKamera
 		{
 			BeginInvoke((MethodInvoker)delegate
 			{
-				scan.Enabled = true;
-				scan.Text = "Scan Genshin";
+				ShowScanButton();
 				OpenOptimizer.Enabled = hasData;
 				ShowScan();
 				TravelerHint.Show(TravelerName);

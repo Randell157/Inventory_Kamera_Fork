@@ -77,7 +77,7 @@ namespace InventoryKamera
 		internal static string SliderEndLabel => Name(StepAt(SliderMax));
 
 		internal static string HintText(int step) =>
-			IsAuto(step) ? "= waits for each card" : "= " + Workers(step) + " OCR workers";
+			IsAuto(step) ? "= waits for each card" : "= reads " + Workers(step) + " at once";   // the tooltip's "Items read at the same time"
 
 		// Waiting added by the wait after each item alone, for 1,000 items. OCR and the other waits come on top.
 		internal static string Per1000Items(int step) =>
@@ -92,8 +92,8 @@ namespace InventoryKamera
 		private const string FixedTradeoffs =
 			"Faster: the scan finishes sooner, but on a slow PC or\n" +
 			"with lag a card can be read before it has loaded\n" +
-			"(wrong lock, or the same item twice). Fastest also uses\n" +
-			"3 OCR workers, so it needs more CPU.\n" +
+			"(wrong lock, or the same item twice). Fastest also reads\n" +
+			"3 items at the same time, so it needs more CPU.\n" +
 			"Slower: fewer misread cards on a slow or busy PC,\n" +
 			"but the scan takes longer.";
 
@@ -112,8 +112,8 @@ namespace InventoryKamera
 				? "on the character screens: until each screen stops\nchanging (at most the Normal waits)\n"
 				: "after switching character: " + Wait(step, Navigation.Speed.SelectNextCharacter) + "\n") +
 			"after opening a menu: " + Wait(step, Navigation.Speed.UI) + "\n" +
-			"OCR workers: " + Workers(step) + "\n" +
-			"Waiting for 1,000 items: " + Per1000Items(step) + "\n" +
+			"Items read at the same time: " + Workers(step) + "\n" +
+			"Added waiting per 1,000 items: " + Per1000Items(step) + "\n" +
 			"\n" +
 			(IsAuto(step) ? AutoTradeoffs : FixedTradeoffs);
 

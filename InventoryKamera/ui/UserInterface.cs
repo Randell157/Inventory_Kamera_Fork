@@ -221,12 +221,21 @@ namespace InventoryKamera
 
 		public static void SetCharacter_Talent(Bitmap bm, string text, int i)
 		{
-			if (i > -1 && i < 3 && cTalent_PictureBoxes != null)
-			{
-				UpdatePictureBox(bm, cTalent_PictureBoxes[i]);
-				UpdateTextBox($"Talent {i + 1}: {text}", character_TextBox);
-			}
+			if (i < 0 || i > 2) return;
+			// Advanced has no talent pictures, only the text box: the line is still written there (1.8.0).
+			if (cTalent_PictureBoxes != null) UpdatePictureBox(bm, cTalent_PictureBoxes[i]);
+			UpdateTextBox($"Talent {i + 1}: {text}", character_TextBox);
 		}
+
+		// 1.8.0: each Character Archive card as it's read, in place of the character being scanned.
+		internal static void SetCharacter_Obtained(Bitmap nameLine, string name, string joined)
+		{
+			ResetCharacterDisplay();
+			UpdateElements(nameLine, $"Name: {name}\nJoined party: {joined}", cName_PictureBox, character_TextBox);
+		}
+
+		// For tests: what the character text box shows.
+		internal static string CharacterText => character_TextBox?.Text;
 
 		public static void SetWeapon_Max(int value)
 		{

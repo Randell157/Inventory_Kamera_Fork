@@ -116,6 +116,14 @@ namespace InventoryKamera
 				if (match != "") return match;
 				if (words[skip].Length > 2) break;
 			}
+			// A three-letter scrap ("ver Prune", live scan 2 Dec): dropped only when an exact name follows, so a
+			// word of a two-word name is never dropped for a near match, and a whole name in front ("Jean") stays.
+			if (words.Count > 1 && words[0].Length <= 3)
+			{
+				string rest = string.Concat(words.Skip(1)).ToLowerInvariant();
+				string match = MatchName(rest);
+				if (match != "" && string.Equals(match, rest, StringComparison.OrdinalIgnoreCase)) return match;
+			}
 			return "";
 		}
 

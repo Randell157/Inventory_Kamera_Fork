@@ -58,5 +58,37 @@ namespace InventoryKamera.Tests
             StringAssert.Contains(text, "Nothing was exported.");
             StringAssert.Contains(text, "3 errors: see the error log in the window.");
         }
+
+        // 1.8.0: obtain dates read without the character scan, so only their own file was written.
+        [TestMethod]
+        public void NamesTheObtainDatesFileWhenItIsTheOnlyOne()
+        {
+            var good = new GOOD(new global::InventoryKamera.InventoryKamera());
+            Assert.IsTrue(good.IsEmpty);
+            string dates = Path.Combine(@"C:\Exports", "genshinData_obtained_2026_11_12_04_08.json");
+
+            string text = good.CompletionSummary(null, 0, dates, 45);
+
+            StringAssert.Contains(text, "Exported: 45 obtain dates");
+            StringAssert.Contains(text, "File: genshinData_obtained_2026_11_12_04_08.json");
+            StringAssert.Contains(text, @"Folder: C:\Exports");
+            Assert.IsFalse(text.Contains("GOOD"), "no GOOD file was written");
+        }
+
+        [TestMethod]
+        public void NamesBothFilesWhenThereAreTwo()
+        {
+            var scan = new global::InventoryKamera.InventoryKamera();
+            scan.Inventory.Materials.Add(new Material("Mora", 1));
+            var good = new GOOD(scan);
+            Assert.IsFalse(good.IsEmpty);
+            string dates = Path.Combine(@"C:\Exports", "genshinData_obtained_2026_11_12_04_08.json");
+
+            string text = good.CompletionSummary(File, 0, dates, 1);
+
+            StringAssert.Contains(text, "Exported: 1 material, 1 obtain date");
+            StringAssert.Contains(text, "File: genshinData_GOOD_2026_11_12_04_08.json");
+            StringAssert.Contains(text, "Obtain dates file: genshinData_obtained_2026_11_12_04_08.json");
+        }
     }
 }

@@ -9,7 +9,7 @@ namespace InventoryKamera
 	// The Simple look (1.7, mockup "Simple A, column"): what to scan, the Traveler's name, the export
 	// folder, one Scan button and the progress. Every other option keeps its saved value and is still
 	// used by the scan (ScanSession reads the settings); View → Classic shows them.
-	public sealed class SimpleForm : Form, ILookWindow, IScanWindow
+	public sealed class SimpleForm : Form, ILookWindow, IScanWindow, IZoomed
 	{
 		private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
@@ -27,6 +27,8 @@ namespace InventoryKamera
 		internal readonly ProgressBar Progress = new ProgressBar();
 		internal readonly LinkLabel Errors = new LinkLabel();
 		internal readonly LinkLabel WeaponsLine = new LinkLabel(), ArtifactsLine = new LinkLabel(), CharactersLine = new LinkLabel(), UseStandard = new LinkLabel();
+		internal readonly CheckBox ObtainDates = new ZoomCheckBox();
+		private FlowLayoutPanel whatFlow;
 		private readonly ToolTip tips = new ToolTip();
 		private bool listening;
 
@@ -105,7 +107,7 @@ namespace InventoryKamera
 			OpenOptimizer.Text = "Open Genshin Optimizer";
 			OpenOptimizer.SetBounds(Edge + Inner - 160, 518, 160, 28);
 			OpenOptimizer.Enabled = ScanSession.Data?.HasData == true;
-			tips.SetToolTip(OpenOptimizer, "Copies the last scan and opens Genshin Optimizer. Available after a scan.");
+			tips.SetToolTip(OpenOptimizer, TipText.OpenOptimizer);
 			OpenOptimizer.Click += (s, e) => ScanWindows.OpenOptimizer(new GOOD(ScanSession.Data));
 			Controls.Add(OpenOptimizer);
 
@@ -141,7 +143,7 @@ namespace InventoryKamera
 		private void BuildWhatToScan()
 		{
 			var what = Group("What to scan", 32, 196);
-			var flow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Bounds = new Rectangle(4, 18, 312, 156) };
+			var flow = whatFlow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Bounds = new Rectangle(4, 18, 312, 177) };   // 2 px slack: 1 px margins round up at 150%
 			what.Controls.Add(flow);
 			var lineFont = new Font("Segoe UI", 8.25F);
 			foreach (var (box, text, setting, line, section) in new[] {
@@ -152,8 +154,8 @@ namespace InventoryKamera
 				(Materials, "Materials", "ScanMaterials", null, AdvancedForm.Section.Weapons) })
 			{
 				box.Text = text;
-				box.AutoSize = false;   // fixed rows: five checkboxes and three lines fit the box exactly
-				box.Size = new Size(296, 20);
+				box.AutoSize = false;   // fixed rows: five checkboxes, three lines and the obtain-dates box fit exactly
+				box.Size = new Size(box == Materials ? 150 : 296, 20);   // Materials shares its row with "Use standard settings"
 				box.Margin = new Padding(8, 1, 3, 0);
 				box.DataBindings.Add(new Binding("Checked", Properties.Settings.Default, setting, true, DataSourceUpdateMode.OnPropertyChanged));
 				flow.Controls.Add(box);
@@ -166,16 +168,29 @@ namespace InventoryKamera
 				line.LinkColor = line.ActiveLinkColor = line.VisitedLinkColor = Color.FromArgb(0, 103, 192);
 				line.LinkClicked += (s, e) => OpenAdvancedAt(section);
 				flow.Controls.Add(line);
+				if (box == Characters)
+				{
+					// 1.8.0 (mockup "obtain-dates", A/A): its own checkbox under the Characters line.
+					ObtainDates.Text = ObtainDatesText.Label;
+					ObtainDates.AutoSize = false;
+					ObtainDates.Size = new Size(270, 20);
+					ObtainDates.Margin = new Padding(26, 0, 3, 1);
+					ObtainDates.DataBindings.Add(new Binding("Checked", Properties.Settings.Default, "ReadObtainDates", true, DataSourceUpdateMode.OnPropertyChanged));
+					tips.SetToolTip(ObtainDates, ObtainDatesText.Tip);
+					tips.AutoPopDelay = TipText.ShowMs;   // long enough to read a few lines
+					flow.Controls.Add(ObtainDates);
+				}
 			}
 
 			UseStandard.Text = "Use standard settings";
 			UseStandard.Font = lineFont;
 			UseStandard.TextAlign = ContentAlignment.TopRight;
-			UseStandard.Bounds = new Rectangle(10, 175, 300, 16);
+			UseStandard.Bounds = new Rectangle(166, 175, 144, 16);   // moved onto the Materials row in ShowSummaries
 			UseStandard.LinkColor = UseStandard.ActiveLinkColor = UseStandard.VisitedLinkColor = Color.FromArgb(0, 103, 192);
 			tips.SetToolTip(UseStandard, StandardSettings.Tip);
 			UseStandard.LinkClicked += (s, e) => StandardSettings.Apply(Properties.Settings.Default);
 			what.Controls.Add(UseStandard);
+			UseStandard.BringToFront();
 
 			Properties.Settings.Default.PropertyChanged += SettingChanged;
 			ShowSummaries();
@@ -212,9 +227,23 @@ namespace InventoryKamera
 			Line(WeaponsLine, settings.ScanWeapons, SimpleText.WeaponsSummary((int)settings.MinimumWeaponRarity, (int)settings.MinimumWeaponLevel));
 			Line(ArtifactsLine, settings.ScanArtifacts, SimpleText.ArtifactsSummary((int)settings.MinimumArtifactRarity, (int)settings.MinimumArtifactLevel, (int)settings.SortByObtained));
 			Line(CharactersLine, settings.ScanCharacters, SimpleText.CharactersSummary((int)settings.NumOfCharToScan));
+			ObtainDates.Enabled = idle;
 			UseStandard.Visible = !StandardSettings.IsStandard(settings);
+			// 1.8.0: on the Materials row (always the last), right-aligned, since the obtain-dates box took its row.
+			whatFlow.PerformLayout();
+			UseStandard.Top = whatFlow.Top + Materials.Top + (Materials.Height - UseStandard.Height) / 2;
 			UseStandard.Enabled = idle;
+			if (idle)   // greyed while nothing is ticked (1.8.0); "Scanning…" until ScanStopped
+			{
+				bool any = ScanSections.AnythingToScan(settings);
+				scan.Enabled = any;
+				scan.Text = any ? "Scan Genshin" : ScanSections.NothingSelected;
+			}
 		}
+
+		// A zoom puts every control back where it was when the zoom was first changed, then scales it. The
+		// link isn't in the flow, so it's placed on the Materials row again (the rows above may differ now).
+		void IZoomed.Zoomed(int percent) => ShowSummaries();
 
 		private GroupBox Group(string text, int top, int height)
 		{
@@ -323,7 +352,7 @@ namespace InventoryKamera
 			bool clash = !string.IsNullOrWhiteSpace(TravelerName.Text) && GenshinProcesor.NameBelongsToAnotherCharacter(TravelerName.Text, "traveler");
 			TravelerName.BackColor = clash ? Color.Yellow : SystemColors.Window;
 			tips.SetToolTip(TravelerName, clash
-				? $"{TravelerName.Text} already exists as a character's name.\nThis may affect equipping items to characters and is not fully supported yet."
+				? TipText.NameClash(TravelerName.Text)
 				: null);
 		}
 
@@ -339,6 +368,7 @@ namespace InventoryKamera
 			StartListening();
 			GameData.ShowData();
 			TravelerHint.Show(TravelerName);
+			ShowSummaries();   // the Scan button too, if the ticks changed during a scan run from another look
 			ShowScan();   // catches up with anything that happened while hidden
 			OpenOptimizer.Enabled = ScanWindows.CanOpenOptimizer;
 		}
@@ -355,11 +385,9 @@ namespace InventoryKamera
 		{
 			BeginInvoke((MethodInvoker)delegate
 			{
-				scan.Enabled = true;
-				scan.Text = "Scan Genshin";
 				OpenOptimizer.Enabled = hasData;
 				ShowScan();
-				ShowSummaries();
+				ShowSummaries();   // turns Scan back on (if anything is ticked)
 				TravelerHint.Show(TravelerName);
 				Activate();
 			});

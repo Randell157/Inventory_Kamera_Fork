@@ -57,6 +57,7 @@ namespace InventoryKamera
             PointUserInterfaceHere();
 
             AddZeroMeansAllHints();
+            AddObtainDates();
             Properties.Settings.Default.PropertyChanged += SettingChanged;
             Disposed += (s, e) => Properties.Settings.Default.PropertyChanged -= SettingChanged;
             ShowSections();
@@ -119,10 +120,14 @@ namespace InventoryKamera
                 label3, ArtifactRarityControl, MinimumArtifactLevelLabel, numericUpDown1, EquipArtifactsCheckBox,
                 SortByObtained, SortByObtainedControl, artifactPagesHint);
             ScanSections.Enable(settings.ScanCharacters, label5, NumOfCharToScanControl, charactersHint);
+            // Obtain dates stay usable without the character scan: they can be read on their own.
             ScanSections.Enable(ScanSections.NamesUsed(settings),
                 label1, travelerNameTextBox, label4, wandererNameTextBox, label6, textBox1, label7, textBox2);
             foreach (var box in new[] { travelerNameTextBox, wandererNameTextBox, textBox1, textBox2 })
                 ValidateCustomName(box, EventArgs.Empty);   // field colour follows Enabled
+            bool any = ScanSections.AnythingToScan(settings);   // greyed while nothing is ticked
+            StartScan_Button.Enabled = any;
+            StartScan_Button.Text = any ? "Scan Genshin" : ScanSections.NothingSelected;
         }
 
         #endregion Greyed sections (1.8.0)
@@ -156,12 +161,42 @@ namespace InventoryKamera
         // Say it in the labels, and show what the current number will do next to each box.
         private System.Windows.Forms.Label charactersHint, artifactPagesHint;
 
+        // 1.8.0 (mockup "obtain-dates", A): under "Characters to scan", left of the Mannequin name.
+        internal CheckBox ObtainDates;
+
+        private void AddObtainDates()
+        {
+            ObtainDates = new ZoomCheckBox
+            {
+                Text = ObtainDatesText.Label,
+                AutoSize = true,
+                Location = new Point(NumOfCharToScanControl.Left - 1, NumOfCharToScanControl.Bottom + 7),
+                UseVisualStyleBackColor = true,
+            };
+            ObtainDates.DataBindings.Add(new Binding("Checked", Properties.Settings.Default, "ReadObtainDates", true, DataSourceUpdateMode.OnPropertyChanged));
+            ZeroMeansAllTooltips.SetToolTip(ObtainDates, ObtainDatesText.Tip);
+            // 1.8.0: the reworded tips (TipText), shown long enough to read a few lines. They replace the Designer's texts.
+            foreach (var tip in new[] { ZeroMeansAllTooltips, equipWeaponToolTip, equipArtifactsToolTip, screenshotsToolTip, customNameToolTip })
+                tip.AutoPopDelay = TipText.ShowMs;
+            equipWeaponToolTip.SetToolTip(EquipWeaponsCheckBox, TipText.EquipWeapons);
+            equipArtifactsToolTip.SetToolTip(EquipArtifactsCheckBox, TipText.EquipArtifacts);
+            screenshotsToolTip.SetToolTip(LogScreenshotsCheckBox, TipText.LogScreenshots);
+            ZeroMeansAllTooltips.SetToolTip(CharDevItems_CheckBox, TipText.DevItems);
+            ZeroMeansAllTooltips.SetToolTip(NumOfCharToScanControl, TipText.CharacterCountZeroAll);
+            ZeroMeansAllTooltips.SetToolTip(SortByObtainedControl, TipText.ArtifactPagesZeroAll);
+            inventoryToolStripTextBox.ToolTipText = TipText.InventoryKey;
+            characterToolStripTextBox.ToolTipText = TipText.CharacterKey;
+            slot1StripTextBox.ToolTipText = TipText.SlotOneKey;
+            Controls.Add(ObtainDates);
+            ObtainDates.BringToFront();
+        }
+
         private void AddZeroMeansAllHints()
         {
             label5.Text = "Characters to scan (0 = all)";
             SortByObtained.Text = "Artifact pages to scan (0 = all)";
-            ZeroMeansAllTooltips.SetToolTip(label5, "0 scans every character. Another number scans that many, starting from the first in your list.");
-            ZeroMeansAllTooltips.SetToolTip(SortByObtained, "0 scans every artifact. Another number scans that many pages of your newest artifacts.");
+            ZeroMeansAllTooltips.SetToolTip(label5, TipText.CharacterCountZeroAll);
+            ZeroMeansAllTooltips.SetToolTip(SortByObtained, TipText.ArtifactPagesZeroAll);
 
             charactersHint = AddHint(NumOfCharToScanControl);
             artifactPagesHint = AddHint(SortByObtainedControl);
@@ -248,9 +283,8 @@ namespace InventoryKamera
             // One shared tooltip: Windows shows it while hovering and hides it on leaving,
             // so it can't stack (a new ToolTip per hover used to pile up copies).
             customNameToolTip.SetToolTip(textbox, clash
-                ? $"{textbox.Text} already exists as a character's name.\n" +
-                  "This may affect equipping items to characters and is not fully supported yet."
-                : null);
+                ? TipText.NameClash(textbox.Text)
+                : textbox == travelerNameTextBox ? TipText.TravelerNameEmpty : null);
         }
 
         // Created with the form (field initializers run before InitializeComponent, whose

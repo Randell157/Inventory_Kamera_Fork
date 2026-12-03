@@ -117,8 +117,8 @@ namespace InventoryKamera.Tests
                 "on the character screens: until each screen stops\n" +
                 "changing (at most the Normal waits)\n" +
                 "after opening a menu: 2 s\n" +
-                "OCR workers: 3\n" +
-                "Waiting for 1,000 items: depends on your PC\n" +
+                "Items read at the same time: 3\n" +
+                "Added waiting per 1,000 items: depends on your PC\n" +
                 "\n" +
                 "Auto: waits only as long as each card and character\n" +
                 "screen needs, so it is usually both the fastest and\n" +
@@ -132,8 +132,8 @@ namespace InventoryKamera.Tests
         {
             Assert.AreEqual(3, ScanSpeeds.Workers(0));
             for (int i = 1; i < ScanSpeeds.Count; i++) Assert.AreEqual(2, ScanSpeeds.Workers(i));
-            Assert.AreEqual("= 3 OCR workers", ScanSpeeds.HintText(0));
-            Assert.AreEqual("= 2 OCR workers", ScanSpeeds.HintText(3));
+            Assert.AreEqual("= reads 3 at once", ScanSpeeds.HintText(0));
+            Assert.AreEqual("= reads 2 at once", ScanSpeeds.HintText(3));
         }
 
         [TestMethod]
@@ -144,13 +144,13 @@ namespace InventoryKamera.Tests
                 "after each item: 100 ms\n" +
                 "after switching character: 350 ms\n" +
                 "after opening a menu: 1 s\n" +
-                "OCR workers: 3\n" +
-                "Waiting for 1,000 items: 1.7 min\n" +
+                "Items read at the same time: 3\n" +
+                "Added waiting per 1,000 items: 1.7 min\n" +
                 "\n" +
                 "Faster: the scan finishes sooner, but on a slow PC or\n" +
                 "with lag a card can be read before it has loaded\n" +
-                "(wrong lock, or the same item twice). Fastest also uses\n" +
-                "3 OCR workers, so it needs more CPU.\n" +
+                "(wrong lock, or the same item twice). Fastest also reads\n" +
+                "3 items at the same time, so it needs more CPU.\n" +
                 "Slower: fewer misread cards on a slow or busy PC,\n" +
                 "but the scan takes longer.",
                 ScanSpeeds.TooltipText(0));
@@ -160,8 +160,8 @@ namespace InventoryKamera.Tests
             StringAssert.Contains(slowest, "after each item: 300 ms");
             StringAssert.Contains(slowest, "after switching character: 1.05 s");
             StringAssert.Contains(slowest, "after opening a menu: 3 s");
-            StringAssert.Contains(slowest, "Waiting for 1,000 items: 5 min");
-            StringAssert.Contains(ScanSpeeds.TooltipText(1), "Waiting for 1,000 items: 2.5 min");
+            StringAssert.Contains(slowest, "Added waiting per 1,000 items: 5 min");
+            StringAssert.Contains(ScanSpeeds.TooltipText(1), "Added waiting per 1,000 items: 2.5 min");
             StringAssert.Contains(ScanSpeeds.TooltipText(3), "after switching character: 875 ms");
         }
 

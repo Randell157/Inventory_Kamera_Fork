@@ -72,6 +72,7 @@
     <Compile Include="scraping\MaterialScraper.cs" />
     <Compile Include="scraping\CharacterScraper.cs" />
     <Compile Include="data\GOOD.cs" />
+    <Compile Include="data\ObtainDatesFile.cs" />
     <Compile Include="ui\ExecutablesForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -108,6 +109,8 @@
     <Compile Include="ui\Looks.cs" />
     <Compile Include="ui\ScanSession.cs" />
     <Compile Include="ui\HelpMenu.cs" />
+    <Compile Include="ui\ObtainDatesText.cs" />
+    <Compile Include="ui\TipText.cs" />
     <Compile Include="ui\ScanSections.cs" />
     <Compile Include="ui\TravelerHint.cs" />
     <Compile Include="ui\Zoom.cs" />

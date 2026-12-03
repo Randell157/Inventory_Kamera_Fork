@@ -71,7 +71,13 @@ namespace InventoryKamera.Tests
             defaultSettings?.SetValue(null, previousSettings);
             LogManager.Configuration = previousLogging;
             Environment.CurrentDirectory = previousDirectory;
-            if (sandbox != null && Directory.Exists(sandbox)) Directory.Delete(sandbox, true);
+            if (sandbox == null || !Directory.Exists(sandbox)) return;
+            // The shared OCR engines are created from whichever sandbox is current when GenshinProcesor first
+            // loads, and keep its traineddata open for the rest of the run. Which test that is depends on run
+            // order, so this once looked like a random failure. A locked folder is left in %TEMP%.
+            try { Directory.Delete(sandbox, true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         [TestMethod]

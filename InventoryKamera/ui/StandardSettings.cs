@@ -20,7 +20,7 @@ namespace InventoryKamera
 			"NumOfCharToScan",
 		};
 
-		internal const string Tip = "Scan everything: weapons 3★ and up, artifacts 4★ and up, any level, every page and character.";
+		internal const string Tip = "Puts what to scan back to the defaults: every section, weapons 3★ and up,\nartifacts 4★ and up at any level, all artifact pages and all characters,\nwith equipped items kept on their owners. Read obtain dates is left as it is.";
 
 		internal static object Default(ApplicationSettingsBase settings, string name)
 		{

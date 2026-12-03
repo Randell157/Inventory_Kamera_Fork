@@ -61,6 +61,11 @@ namespace InventoryKamera
         [JsonIgnore]
         public int Experience { get; internal set; }
 
+        // 1.8.0: the day the character joined the party ("2024-03-14"), read from the Character Archive when
+        // "Read obtain dates" is on. Left out of the export when there's none, so the file is as before.
+        [JsonProperty("obtained", NullValueHandling = NullValueHandling.Ignore)]
+        public string Obtained { get; internal set; }
+
         [JsonIgnore]
         public Weapon Weapon { get; internal set; }
 

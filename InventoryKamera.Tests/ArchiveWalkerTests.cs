@@ -42,7 +42,8 @@ namespace InventoryKamera.Tests
   ""traveler"": { ""GOOD"": ""Traveler"", ""Element"": [""anemo""], ""WeaponType"": 0 },
   ""amber"": { ""GOOD"": ""Amber"", ""Element"": [""pyro""], ""WeaponType"": 4 },
   ""vesna"": { ""GOOD"": ""Vesna"", ""Element"": [""dendro""], ""WeaponType"": 0 },
-  ""mitya"": { ""GOOD"": ""Mitya"", ""Element"": [""electro""], ""WeaponType"": 0 }
+  ""mitya"": { ""GOOD"": ""Mitya"", ""Element"": [""electro""], ""WeaponType"": 0 },
+" + string.Join(",\n", CardWords.SelectMany(w => CardEnds.Select(e => $"  \"{(w + e).ToLowerInvariant()}\": {{ \"GOOD\": \"{w + e}\", \"Element\": [\"anemo\"], \"WeaponType\": 0 }}"))) + @"
 }");
 				GenshinProcesor.ReloadData();
 				test();
@@ -159,12 +160,18 @@ namespace InventoryKamera.Tests
 		/// </summary>
 		private sealed class FakeGame
 		{
-			internal enum Place { World, Menu, Archive }
+			internal enum Place { World, Menu, Archive, Inventory }
 			internal Place At;
 			internal readonly Bitmap MenuScreen, ArchiveBase, List;
-			internal int Offset, PxPerTick = 100, Escapes;
+			internal int Offset, PxPerTick = 100, Escapes, ScrollDelayMs;
+			private int pendingOffset = -1;
+			private long pendingAt;
 			internal double Burst = 1;
-			internal readonly List<Point> Clicks = new List<Point>();
+			// The name a clicked card shows at the bottom right (as in the game, each card its own); null keeps
+			// the archive screenshot's own name.
+			internal Func<int, int, string> Title = CardTitle;
+			internal string Shown;
+			internal readonly List<Point> Clicks = new List<Point>(), Hovers = new List<Point>();
 			internal readonly Dictionary<Tuple<int, int>, int> CardClicks = new Dictionary<Tuple<int, int>, int>();
 			private long now;
 
@@ -177,10 +184,11 @@ namespace InventoryKamera.Tests
 
 			private Bitmap Render()
 			{
-				if (At == Place.World)
+				if (pendingOffset >= 0 && now >= pendingAt) { Offset = pendingOffset; pendingOffset = -1; }
+				if (At == Place.World || At == Place.Inventory)
 				{
 					var world = new Bitmap(1920, 1080);
-					using (var g = Graphics.FromImage(world)) g.Clear(Color.DarkOliveGreen);
+					using (var g = Graphics.FromImage(world)) g.Clear(At == Place.World ? Color.DarkOliveGreen : Color.Wheat);
 					return world;
 				}
 				if (At == Place.Menu) return (Bitmap)MenuScreen.Clone();
@@ -193,6 +201,15 @@ namespace InventoryKamera.Tests
 					int n = Clicks.Count;
 					using (var patch = new SolidBrush(Color.FromArgb(230, (n * 37) % 150, (n * 71) % 60)))
 						g.FillRectangle(patch, Rectangle.FromLTRB(1300, 870, 1420, 975));
+					if (Shown != null)
+						using (var dark = new SolidBrush(Color.FromArgb(30, 30, 70)))
+						using (var font = new Font("Arial", 34, FontStyle.Bold))
+						{
+							var area = Rectangle.FromLTRB(1300, 866, 1890, 936);
+							g.FillRectangle(dark, area);
+							g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+							g.DrawString(Shown, font, Brushes.White, area, new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center });
+						}
 				}
 				return screen;
 			}
@@ -201,6 +218,7 @@ namespace InventoryKamera.Tests
 			{
 				Capture = Render,
 				CaptureArea = r => { using (var all = Render()) return all.Clone(r, all.PixelFormat); },
+				Move = p => Hovers.Add(p),
 				Click = p =>
 				{
 					Clicks.Add(p);
@@ -213,18 +231,22 @@ namespace InventoryKamera.Tests
 					if (col < 0 || inRow < 8 || inRow > 8 + ArchiveWalker.CardHeight) return;
 					var key = Tuple.Create(row, col);
 					CardClicks[key] = CardClicks.TryGetValue(key, out int c) ? c + 1 : 1;
+					Shown = Title?.Invoke(row, col);
 				},
 				Scroll = (p, ticks) =>
 				{
 					if (At != Place.Archive) return;
 					double px = ticks * PxPerTick * (Math.Abs(ticks) >= 3 ? Burst : 1);
-					Offset = Math.Max(0, Math.Min(MaxOffset, Offset + (int)px));
+					int from = pendingOffset >= 0 ? pendingOffset : Offset;
+					int to = Math.Max(0, Math.Min(MaxOffset, from + (int)px));
+					if (ScrollDelayMs <= 0) Offset = to;
+					else { pendingOffset = to; pendingAt = now + ScrollDelayMs; }   // the game starts the scroll late
 				},
 				Escape = () =>
 				{
 					Escapes++;
-					// Archive → menu, menu → world, world → menu.
-					At = At == Place.Menu ? Place.World : Place.Menu;
+					// Archive → menu, menu → world, world → menu, inventory → world.
+					At = At == Place.Menu || At == Place.Inventory ? Place.World : Place.Menu;
 				},
 				WaitUi = () => now += 500,
 				Wait = ms => now += ms,
@@ -237,7 +259,7 @@ namespace InventoryKamera.Tests
 
 		// A list of rows: the 4 whole rows of the Vesna screen, then the 4 of the Amber screen (its last row
 		// has 4 cards), repeated to <paramref name="rows"/>, on the archive's blue.
-		private static Bitmap TallList(Bitmap vesna, Bitmap amber, int rows = 8)
+		private static Bitmap TallList(Bitmap vesna, Bitmap amber, int rows = 8, bool names = true)
 		{
 			var list = new Bitmap(800, ListPad + (int)Math.Round(rows * ArchiveWalker.RowPitch) + 40, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
 			using (var g = Graphics.FromImage(list))
@@ -255,8 +277,35 @@ namespace InventoryKamera.Tests
 						g.FillRectangle(mark, 183, y, 13, 177);
 				}
 			}
+			// Each card gets a name of its own on its strip, as in the game, where no two cards share one.
+			for (int k = 0; k < rows && names; k++)
+			{
+				int bottom = ListPad + (int)Math.Round(k * ArchiveWalker.RowPitch) + 8 + ArchiveWalker.CardHeight;
+				for (int col = 0; col < 5; col++)
+				{
+					int left = ArchiveWalker.CardLefts[col];
+					Color strip = list.GetPixel(left + 10, bottom - 5);
+					if (strip.B > strip.R + 30) continue;   // no card here (the blue background)
+					using (var g = Graphics.FromImage(list))
+					using (var fill = new SolidBrush(strip))
+					using (var ink = new SolidBrush(strip.GetBrightness() > 0.5 ? Color.FromArgb(70, 55, 45) : Color.FromArgb(45, 45, 45)))
+					using (var font = new Font("Georgia", 11, FontStyle.Bold))
+					{
+						var area = Rectangle.FromLTRB(left + 6, bottom - 25, left + 127, bottom - 2);
+						g.FillRectangle(fill, area);
+						g.DrawString(CardWords[k % CardWords.Length] + CardEnds[col], font, ink, area, new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+					}
+				}
+			}
 			return list;
 		}
+
+		private static readonly string[] CardWords = { "Alder", "Birch", "Cedar", "Dogwood", "Ember", "Fennel", "Garlic", "Hazel", "Indigo", "Juniper",
+			"Kelp", "Larch", "Maple", "Nutmeg", "Olive", "Pepper", "Quince", "Rowan", "Spruce", "Thyme", "Umber", "Violet", "Willow", "Yarrow" };
+		private static readonly string[] CardEnds = { "pa", "ke", "mi", "so", "tu" };
+
+		// The name on the card at (row, column) of the tall list, as on its strip.
+		private static string CardTitle(int row, int column) => CardWords[row % CardWords.Length] + CardEnds[column];
 
 		// Your cards in the tall list: row → columns.
 		private static readonly int[][] Owned =
@@ -286,14 +335,16 @@ namespace InventoryKamera.Tests
 			using (var amber = Screen(Amber))
 			using (var list = TallList(vesna, amber))
 			{
-				var fake = new FakeGame(menu, vesna, list, FakeGame.Place.Menu) { Offset = 200 };   // left mid-list last time
+				var fake = new FakeGame(menu, vesna, list, FakeGame.Place.Menu);   // the archive opens at the top
 				var result = ArchiveWalker.Walk(fake.Game, Today);
 
 				Assert.IsTrue(result.Opened);
 				AssertEveryOwnedCardClickedOnce(fake, result);
 				Assert.AreEqual(29, result.Clicked);
 				Assert.AreEqual(0, result.NoResponse);
-				Assert.AreEqual(new DateTime(2026, 9, 29), result.Dates["Vesna"], "the name and date shown are Vesna's throughout");
+				// The test font's l can read as | ; such a name is unmatched, but still read once.
+				Assert.AreEqual(29, result.Dates.Count + result.Unmatched.Count, "each card its own character, read once: read " + string.Join(" ", result.Dates.Keys) + "; unmatched " + string.Join(" | ", result.Unmatched) + $"; not obtained {result.NotObtained}, unreadable {result.Unreadable}, no response {result.NoResponse}");
+				Assert.AreEqual(new DateTime(2026, 9, 29), result.Dates["Alderso"], "the date shown is Vesna's throughout");
 				Assert.AreEqual(FakeGame.Place.Menu, fake.At, "back on the Paimon menu");
 				Assert.AreEqual(1, fake.Escapes);
 			}
@@ -367,16 +418,271 @@ namespace InventoryKamera.Tests
 			{
 				var onMenu = new FakeGame(menu, vesna, null, FakeGame.Place.Menu);
 				var result = ArchiveWalker.Walk(onMenu.Game, Today);
-				Assert.IsFalse(result.Opened);
-				Assert.AreEqual(0, result.Dates.Count);
-				Assert.AreEqual(0, onMenu.Clicks.Count, "nothing clicked when the tile isn't found");
-				Assert.AreEqual(0, onMenu.Escapes, "Esc on the menu would close it");
+				// Said in every message, so a rare failure (once in 7 full Release runs, 2 Dec) shows which check misread.
+				string seen = $"opened {result.Opened}, at {onMenu.At}, clicks [{string.Join(" ", onMenu.Clicks)}], escapes {onMenu.Escapes}, " +
+					$"read again now: menu as {ArchiveWalker.Where(menu)}, archive header {ArchiveWalker.IsArchiveOpen(menu)}, tile {ArchiveWalker.FindMenuTile(menu)}";
+				Assert.IsFalse(result.Opened, seen);
+				Assert.AreEqual(0, result.Dates.Count, seen);
+				Assert.AreEqual(0, onMenu.Clicks.Count, "nothing clicked when the tile isn't found; " + seen);
+				Assert.AreEqual(0, onMenu.Escapes, "Esc on the menu would close it; " + seen);
 				Assert.AreEqual(FakeGame.Place.Menu, onMenu.At);
 
 				var inWorld = new FakeGame(menu, vesna, null, FakeGame.Place.World);
 				ArchiveWalker.Walk(inWorld.Game, Today);
 				Assert.AreEqual(1, inWorld.Escapes, "one Esc to open the menu from the world");
 				Assert.AreEqual(FakeGame.Place.Menu, inWorld.At, "and it stays open for the next scans");
+			}
+		});
+
+		// Live scan 2 Dec: cards are told apart by the names on their strips, read without clicking.
+		[TestMethod]
+		public void CardNamesAreReadFromTheirStrips() => WithCharacters(() =>
+		{
+			foreach (var file in new[] { Vesna, Amber })
+				using (var screen = Screen(file))
+				using (var p = new Pixels(screen))
+				{
+					var names = ArchiveWalker.FullRowBottoms(p).SelectMany(b => ArchiveWalker.RowCards(p, b))
+						.Where(c => c.Item2 != ArchiveWalker.Card.Empty).Select(c => ArchiveWalker.CardName(p, c.Item1)).ToList();
+					string all = string.Join(", ", names.Select(n => n ?? "(null)"));
+					Assert.IsTrue(names.All(n => n != null), $"{file}: every strip read: {all}");
+					Assert.AreEqual(names.Count, names.Distinct().Count(), $"{file}: no two cards alike: {all}");
+					Assert.IsTrue(names.Contains(file == Vesna ? "vesna" : "amber"), $"{file}: {all}");
+				}
+		});
+
+		[TestMethod]
+		public void TheScanStartsOnThePaimonMenu() => WithCharacters(() =>
+		{
+			using (var menu = Screen(Menu))
+			using (var vesna = Screen(Vesna))
+			{
+				var onMenu = new FakeGame(menu, vesna, null, FakeGame.Place.Menu);
+				Assert.IsTrue(ArchiveWalker.EnsurePaimonMenu(onMenu.Game));
+				Assert.AreEqual(0, onMenu.Escapes, "Esc on the menu would close it");
+
+				var inWorld = new FakeGame(menu, vesna, null, FakeGame.Place.World);
+				Assert.IsTrue(ArchiveWalker.EnsurePaimonMenu(inWorld.Game));
+				Assert.AreEqual(1, inWorld.Escapes);
+				Assert.AreEqual(FakeGame.Place.Menu, inWorld.At);
+
+				var inInventory = new FakeGame(menu, vesna, null, FakeGame.Place.Inventory);
+				Assert.IsTrue(ArchiveWalker.EnsurePaimonMenu(inInventory.Game), "found by the review: Inventory → world → menu");
+				Assert.AreEqual(2, inInventory.Escapes);
+				Assert.AreEqual(FakeGame.Place.Menu, inInventory.At);
+
+				var inArchive = new FakeGame(menu, vesna, null, FakeGame.Place.Archive);
+				Assert.IsTrue(ArchiveWalker.EnsurePaimonMenu(inArchive.Game));
+				Assert.AreEqual(FakeGame.Place.Menu, inArchive.At);
+
+				// A menu that isn't recognised: false, and a second Esc so a real menu isn't left closed.
+				using (var other = MenuWithoutTiles(menu))
+				{
+					var unknown = new FakeGame(other, vesna, null, FakeGame.Place.Menu);
+					Assert.IsFalse(ArchiveWalker.EnsurePaimonMenu(unknown.Game));
+					Assert.AreEqual(2, unknown.Escapes);
+					Assert.AreEqual(FakeGame.Place.Menu, unknown.At);
+				}
+			}
+		});
+
+		private static Bitmap MenuWithoutTiles(Bitmap menu)
+		{
+			var copy = (Bitmap)menu.Clone();
+			using (var g = Graphics.FromImage(copy)) g.Clear(Color.DarkSlateBlue);
+			return copy;
+		}
+
+		[TestMethod]
+		public void TheWalkScrollsWithTheMouseBetweenCards() => WithCharacters(() =>
+		{
+			using (var menu = Screen(Menu))
+			using (var vesna = Screen(Vesna))
+			using (var amber = Screen(Amber))
+			using (var list = TallList(vesna, amber))
+			{
+				var fake = new FakeGame(menu, vesna, list, FakeGame.Place.Archive);
+				ArchiveWalker.Walk(fake.Game, Today);
+				Assert.IsTrue(fake.Hovers.Count > 0);
+				foreach (var p in fake.Hovers)
+					Assert.IsFalse(ArchiveWalker.CardLefts.Any(l => p.X >= l && p.X < l + ArchiveWalker.CardWidth), $"{p} is over a card");
+			}
+		});
+
+		// The user's five archive pages of 2 Dec 2026 (game 7.2, sorted Default), in scroll order.
+		private static readonly string[] Pages = { "GenshinImpact_T8LcJ8RpY1.jpg", "GenshinImpact_93uoWlqwkp.jpg", "GenshinImpact_J0wMBubMvL.jpg",
+			"GenshinImpact_Z0SpHiG4TH.jpg", "GenshinImpact_8Qiy38m9vf.jpg" };
+
+		private static List<ArchiveWalker.StripName> Strips(Pixels p) =>
+			ArchiveWalker.FullRowBottoms(p).SelectMany(b => ArchiveWalker.RowCards(p, b).Select((c, col) => new ArchiveWalker.StripName
+			{ Bottom = b, Card = c.Item1, Kind = c.Item2, Column = col, Name = c.Item2 == ArchiveWalker.Card.Empty ? null : ArchiveWalker.CardName(p, c.Item1) })).ToList();
+
+		[TestMethod]
+		public void EveryPageOfTheRealArchiveHasItsNamesRead() => WithCharacters(() =>
+		{
+			var expected = new[] { new[] { "mitya", "vesna", "nefer" }, new[] { "dahlia", "iansan", "arlecchino" }, new[] { "furina", "wriothesley", "cyno" },
+				new[] { "yelan", "shenhe", "rosaria" }, new[] { "xinyan", "jean", "razor" } };
+			for (int i = 0; i < Pages.Length; i++)
+				using (var screen = Screen(Pages[i]))
+				using (var p = new Pixels(screen))
+				{
+					var strips = Strips(p);
+					string all = string.Join(", ", strips.Select(c => c.Name ?? "(null)"));
+					Assert.AreEqual(20, strips.Count, $"page {i + 1}: 4 full rows of 5: {all}");
+					Assert.IsTrue(strips.All(c => c.Name != null), $"page {i + 1}: every strip read: {all}");
+					foreach (var name in expected[i])
+						Assert.IsTrue(strips.Any(c => Navigation.EditDistance(c.Name, name) <= 1), $"page {i + 1}: {name} (a letter off is fine: the walk matches so) in {all}");
+				}
+		});
+
+		[TestMethod]
+		public void AScrollIsMeasuredFromTheNames() => WithCharacters(() =>
+		{
+			foreach (var page in new[] { Pages[0], Pages[3] })   // page 4 has "Kamisato .." twice
+				using (var screen = Screen(page))
+				using (var before = new Pixels(screen))
+				{
+					var was = Strips(before).Where(c => c.Name != null).ToList();
+					using (var same = new Pixels(screen)) Assert.AreEqual(0, ArchiveWalker.ShiftFromNames(was, Strips(same)));
+					foreach (int d in new[] { 177, 355, 532 })
+						using (var moved = Shifted(screen, d))
+						using (var after = new Pixels(moved))
+						{
+							int? shift = ArchiveWalker.ShiftFromNames(was, Strips(after));
+							Assert.IsNotNull(shift, $"{page}: moved {d}");
+							Assert.IsTrue(Math.Abs(shift.Value - d) <= 3, $"{page}: moved {d}, measured {shift}");
+						}
+				}
+			using (var first = Screen(Pages[0]))
+			using (var second = Screen(Pages[1]))
+			using (var a = new Pixels(first))
+			using (var b = new Pixels(second))
+				Assert.IsNull(ArchiveWalker.ShiftFromNames(Strips(a).Where(c => c.Name != null).ToList(), Strips(b)), "no card in common: a scroll too far");
+		});
+
+		// Found by the step 4b review: a scroll the game starts late mustn't look like the end of the list.
+		[TestMethod]
+		public void AScrollThatStartsLateIsWaitedFor() => WithCharacters(() =>
+		{
+			using (var menu = Screen(Menu))
+			using (var vesna = Screen(Vesna))
+			using (var amber = Screen(Amber))
+			using (var list = TallList(vesna, amber))
+			{
+				var fake = new FakeGame(menu, vesna, list, FakeGame.Place.Archive) { ScrollDelayMs = 500 };
+				var result = ArchiveWalker.Walk(fake.Game, Today);
+				AssertEveryOwnedCardClickedOnce(fake, result);
+			}
+		});
+
+		// Found by the step 4b review: strips that can't be read left nothing to compare and crashed the walk,
+		// losing the dates already read.
+		[TestMethod]
+		public void UnreadableStripsDontStopTheWalk() => WithCharacters(() =>
+		{
+			using (var menu = Screen(Menu))
+			using (var vesna = Screen(Vesna))
+			using (var amber = Screen(Amber))
+			using (var list = TallList(vesna, amber, 8, names: false))
+			{
+				var fake = new FakeGame(menu, vesna, list, FakeGame.Place.Archive);
+				var result = ArchiveWalker.Walk(fake.Game, Today);
+				Assert.IsTrue(result.ReachedEnd, "walked to the end");
+				Assert.AreEqual(new DateTime(2026, 9, 29), result.Dates["Alderso"], "the dates read are kept");
+				Assert.AreEqual(FakeGame.Place.Menu, fake.At);
+			}
+		});
+
+		[TestMethod]
+		public void ImpossibleScrollDistancesAreRejected()
+		{
+			ArchiveWalker.StripName Strip(int column, string name, int bottom) => new ArchiveWalker.StripName { Column = column, Name = name, Bottom = bottom };
+			var before = new List<ArchiveWalker.StripName> { Strip(0, "kamisato", 300), Strip(1, "yelan", 300), Strip(0, "kamisato", 650) };
+			// After scrolling 355 px the lower "Kamisato .." (at 650) is at 295, and the upper one is gone; matched
+			// against the upper one too, it would give 5 px.
+			var after = new List<ArchiveWalker.StripName> { Strip(0, "kamisato", 295) };
+			Assert.AreEqual(355, ArchiveWalker.ShiftFromNames(before, after, 1, 865, 340, 177), "the match nearest the distance expected");
+			after = new List<ArchiveWalker.StripName> { Strip(1, "yelan", 300) };
+			Assert.IsNull(ArchiveWalker.ShiftFromNames(before, after, 1, 865, 355, 177), "0 px after a scroll that moved is a wrong match");
+			after = new List<ArchiveWalker.StripName> { Strip(1, "yelan", 200) };
+			Assert.IsNull(ArchiveWalker.ShiftFromNames(before, after, 1, 865, 355, 177), "one match at 100 px, far from the 355 expected, is too far off");
+			Assert.AreEqual(100, ArchiveWalker.ShiftFromNames(before, after, 1, 865, 0, 177), "but taken when nothing is expected yet");
+		}
+
+		// Live scan 2 Dec: sorted Default, Amber is the last card; the walk ends with her and goes back to the menu.
+		[TestMethod]
+		public void TheWalkEndsWithAmber() => WithCharacters(() =>
+		{
+			using (var menu = Screen(Menu))
+			using (var vesna = Screen(Vesna))
+			using (var amber = Screen(Amber))
+			using (var list = TallList(vesna, amber, 24))
+			{
+				var fake = new FakeGame(menu, vesna, list, FakeGame.Place.Archive);
+				fake.Title = (row, col) => row == 9 && col == 3 ? "Amber" : CardTitle(row, col);   // row 9 is like row 1: column 3 is yours
+				var result = ArchiveWalker.Walk(fake.Game, Today);
+				Assert.IsTrue(result.ReachedEnd);
+				Assert.IsTrue(result.Dates.ContainsKey("Amber") && result.Dates.ContainsKey("Traveler"), "read " + string.Join(" ", result.Dates.Keys) + "; unmatched " + string.Join(" | ", result.Unmatched));
+				var after = fake.CardClicks.Keys.Where(k => k.Item1 > 9 || (k.Item1 == 9 && k.Item2 > 3)).ToList();
+				Assert.AreEqual(0, after.Count, "nothing clicked after Amber: " + string.Join(" ", after));
+				Assert.IsTrue(fake.Offset < fake.MaxOffset, "stopped before the end of the list");
+				Assert.AreEqual(FakeGame.Place.Menu, fake.At, "back on the Paimon menu");
+
+				// Amber in the first row: the list is sorted the other way round, so the walk goes on.
+				var reversed = new FakeGame(menu, vesna, list, FakeGame.Place.Archive);
+				reversed.Title = (row, col) => row == 0 && col == 3 ? "Amber" : CardTitle(row, col);
+				var all = ArchiveWalker.Walk(reversed.Game, Today);
+				AssertEveryOwnedCardClickedOnce(reversed, all, 24);
+			}
+		});
+
+		// Live scan 2 Dec: a walk that lost its place went round the last pages; pages with no new character end it.
+		[TestMethod]
+		public void PagesWithNoNewCharacterEndTheWalk() => WithCharacters(() =>
+		{
+			using (var menu = Screen(Menu))
+			using (var vesna = Screen(Vesna))
+			using (var amber = Screen(Amber))
+			using (var list = TallList(vesna, amber, 24))
+			{
+				var fake = new FakeGame(menu, vesna, list, FakeGame.Place.Archive) { Title = (row, col) => "Birchpa" };
+				var result = ArchiveWalker.Walk(fake.Game, Today);
+				Assert.IsFalse(result.ReachedEnd);
+				Assert.IsTrue(fake.Offset < fake.MaxOffset, "stopped early");
+				Assert.IsTrue(result.Passes <= 5, $"{result.Passes} passes");
+				Assert.AreEqual(FakeGame.Place.Menu, fake.At);
+			}
+		});
+
+		// Found by the review: an account without the newest characters has pages of grey cards only at the top
+		// of the list; they mustn't end the walk.
+		[TestMethod]
+		public void PagesOfOnlyGreyCardsDontEndTheWalk() => WithCharacters(() =>
+		{
+			using (var menu = Screen(Menu))
+			using (var vesna = Screen(Vesna))
+			using (var amber = Screen(Amber))
+			using (var list = TallList(vesna, amber, 24))
+			{
+				// The first 14 rows grey, as the game shows a character you don't have: no colour, half as bright
+				// (the strip ~100, its name still darker).
+				for (int k = 0; k < 14; k++)
+					for (int col = 0; col < 5; col++)
+					{
+						int bottom = ListPad + (int)Math.Round(k * ArchiveWalker.RowPitch) + 8 + ArchiveWalker.CardHeight;
+						int left = ArchiveWalker.CardLefts[col];
+						for (int y = bottom - ArchiveWalker.CardHeight; y < bottom; y++)
+							for (int x = left; x < left + ArchiveWalker.CardWidth; x++)
+							{
+								Color c = list.GetPixel(x, y);
+								int v = (c.R + c.G * 2 + c.B) / 8;
+								list.SetPixel(x, y, Color.FromArgb(v, v, v));
+							}
+					}
+				var fake = new FakeGame(menu, vesna, list, FakeGame.Place.Archive);
+				var result = ArchiveWalker.Walk(fake.Game, Today);
+				Assert.IsTrue(result.ReachedEnd, $"walked to the end; {result.Passes} passes, {fake.CardClicks.Count} cards clicked, {result.Grey} grey");
+				Assert.IsTrue(fake.CardClicks.Keys.Any(k => k.Item1 >= 20), "cards in the last rows were read");
 			}
 		});
 	}

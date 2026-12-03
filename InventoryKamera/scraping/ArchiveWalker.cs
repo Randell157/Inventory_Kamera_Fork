@@ -25,7 +25,8 @@ namespace InventoryKamera
 		internal static readonly int[] CardLefts = { 49, 198, 346, 495, 644 };
 		internal const int CardWidth = 133, CardHeight = 160, GridTop = 95, GridBottom = 960;
 		internal const double RowPitch = 177.5;
-		private static readonly Point GridMiddle = new Point(413, 530);
+		// Between the first two columns of cards: scrolling there lights up no card.
+		private static readonly Point ScrollPoint = new Point(190, 530);
 		// Paimon menu: 4 slate tiles a row, 143 px wide; the label is in the lower part of the tile.
 		internal static readonly int[] MenuLefts = { 124, 280, 436, 592 };
 		internal const int MenuTileWidth = 143, MenuTop = 330, MenuBottom = 1075;
@@ -34,7 +35,7 @@ namespace InventoryKamera
 		internal static readonly Rectangle Header = Rectangle.FromLTRB(135, 25, 400, 72);
 
 		private const string ArchiveLetters = "characterarchive";
-		internal const int OpenLimitMs = 4000, CardLimitMs = 2500, ScrollSettleMs = 1500, MaxPasses = 300;
+		internal const int OpenLimitMs = 4000, CardLimitMs = 2500, ScrollSettleMs = 1500, ScrollStartMs = 1000, MaxPasses = 300;
 
 		internal enum Card { Owned, Grey, Empty }
 
@@ -44,6 +45,7 @@ namespace InventoryKamera
 			internal Func<Bitmap> Capture;                 // the whole window
 			internal Func<Rectangle, Bitmap> CaptureArea;  // part of it
 			internal Action<Point> Click;
+			internal Action<Point> Move;                   // the mouse, without clicking
 			internal Action<Point, int> Scroll;            // with the mouse at the point; ticks > 0 scroll down
 			internal Action Escape;
 			internal Action WaitUi;                        // after opening or closing a screen
@@ -69,6 +71,7 @@ namespace InventoryKamera
 				Capture = () => Navigation.CaptureWindow(),
 				CaptureArea = r => Navigation.CaptureRegion(r),
 				Click = p => Navigation.Click(p),
+				Move = p => Navigation.SetCursor(p),
 				Scroll = (p, ticks) =>
 				{
 					Navigation.SetCursor(p);
@@ -118,11 +121,30 @@ namespace InventoryKamera
 
 			ApplyTraveler(result.Dates);
 			Logger.Info("Obtain dates: {0} read, {1} grey cards skipped, {2} names not matched{3}, {4} dates unreadable, " +
-				"{5} not yet obtained, {6} mannequins, {7} cards didn't respond, {8} rows skipped, {9} cards clicked",
+				"{5} not yet obtained, {6} mannequins, {7} cards didn't respond, {8} scrolls estimated, {9} cards clicked",
 				result.Dates.Count, result.Grey, result.Unmatched.Count,
 				result.Unmatched.Count == 0 ? "" : " (" + string.Join(", ", result.Unmatched) + ")",
 				result.Unreadable, result.NotObtained, result.Mannequins, result.NoResponse, result.RowsSkipped, result.Clicked);
 			return result;
+		}
+
+		/// <summary>Puts each scanned character's date on it for the export, and logs any left without one.</summary>
+		internal static void AddDates(IEnumerable<Character> characters, IDictionary<string, DateTime> dates)
+		{
+			var missing = new List<string>();
+			foreach (var character in characters ?? Enumerable.Empty<Character>())
+			{
+				string key = character.LocationGOOD;
+				if (key != null && dates.TryGetValue(key, out DateTime date))
+					character.Obtained = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+				else
+				{
+					character.Obtained = null;
+					missing.Add(key ?? "?");
+				}
+			}
+			// No dates at all: the walk already said why (archive not opened); don't list every character too.
+			if (missing.Count > 0 && dates.Count > 0) Logger.Warn("Obtain dates: no date for {0} scanned characters: {1}", missing.Count, string.Join(", ", missing));
 		}
 
 		/// <summary>The Traveler has no archive card; they joined when Amber did, the first character everyone gets.</summary>
@@ -186,6 +208,29 @@ namespace InventoryKamera
 			using (var screen = game.Capture()) return Where(screen);
 		}
 
+		/// <summary>
+		/// 1.8.0: every scan starts on the Paimon menu (the Traveler's name is read there first). From the open
+		/// world one Esc opens it; from the archive one Esc goes back to it; from another screen it takes two.
+		/// False if it still isn't showing after two presses.
+		/// </summary>
+		internal static bool EnsurePaimonMenu(Game game)
+		{
+			Place at = Where(game);
+			if (at == Place.Menu) return true;
+			Logger.Info("Start: {0}; pressing Esc for the Paimon menu", at == Place.Archive ? "in the Character Archive" : "not on the Paimon menu");
+			game.Escape();
+			game.WaitUi();
+			if (Where(game) == Place.Menu) return true;
+			// From another screen (the Inventory) the first Esc goes to the open world; a second opens the menu.
+			// If the menu just wasn't recognised, the second Esc opens it again rather than leaving it closed.
+			game.Escape();
+			game.WaitUi();
+			if (Where(game) == Place.Menu) return true;
+			Logger.Warn("Start: the Paimon menu isn't showing after two Esc presses");
+			SaveScreenshot(game, "start-no-menu");
+			return false;
+		}
+
 		// Leaves the game on the Paimon menu, where the following scans expect it (they press Esc, then B):
 		// Esc out of the archive, or Esc to open the menu from the game. At most two presses, each checked.
 		private static void EndOnMenu(Game game)
@@ -235,6 +280,7 @@ namespace InventoryKamera
 					using (var text = Threshold(p, label, (r, g, b) => Math.Min(r, Math.Min(g, b)) >= 170))
 					{
 						string read = GenshinProcesor.AnalyzeText(text, Tesseract.PageSegMode.SingleBlock);
+						Logger.Debug("Obtain dates: menu tile at {0},{1} reads \"{2}\"", tile.Left, tile.Top, Regex.Replace(read, @"\s+", " ").Trim());
 						if (LooksLike(read, ArchiveLetters)) return tile;
 					}
 				}
@@ -270,31 +316,30 @@ namespace InventoryKamera
 
 		#region Grid
 
+		// Live scan 2 Dec 2026: the archive opens at the top of the list, so the walk starts there. Cards are
+		// kept apart by their place in the list (row, column). How far each scroll went is found from the names
+		// on the card strips (read without clicking): a card of the last screen is found again in its column,
+		// lower down. Then it scrolls a page: every full row but the last, which stays on screen to find again.
+		// (Pixel matching lost track on the 5th scroll of the live scan; names don't depend on what's lit up.)
 		private static void WalkGrid(Game game, DateTime today, Result result)
 		{
 			Size size = CurrentSize(game);
-			Point grid = Scale(GridMiddle, size);
+			// Scrolls with the mouse in the gap between the first two columns, so no card is lit up by hovering.
+			Point park = Scale(ScrollPoint, size);
 			double pitch = RowPitch * size.Height / 1080.0;
-
-			// To the top of the list.
-			Pixels screen = Settled(game);
-			for (int i = 0; i < 30; i++)
-			{
-				game.Scroll(grid, -15);
-				Pixels after = Settled(game);
-				bool moved = ScrollShift(screen, after) != 0;   // unknown (null) counts as moved
-				screen.Dispose();
-				screen = after;
-				if (!moved) break;
-			}
+			int gridHeight = SY(GridBottom, size) - SY(GridTop, size);
 
 			var nameAndDate = Rectangle.Union(ArchiveReader.Scale(ArchiveReader.NameArea, size), ArchiveReader.Scale(ArchiveReader.DateArea, size));
-			var done = new HashSet<int>();
-			var namesSeen = new HashSet<string>(StringComparer.Ordinal);
+			var done = new HashSet<Tuple<int, int>>();                     // (row, column) of cards handled
+			var namesSeen = new HashSet<string>(StringComparer.Ordinal);  // characters read after a click
+			List<StripName> last = null;                                   // the last screen's readable strips
 			int? firstBottom = null;
-			long scrolled = 0;
+			long scrolled = 0;                                             // px from the top of the list to the last screen
 			double pxPerTick = 0;
-			int backSteps = 0, lastTicks = 0, maxTicks = int.MaxValue;
+			int lastTicks = 0, maxTicks = int.MaxValue, backSteps = 0, idlePages = 0;
+			bool measure = false;
+
+			Pixels screen = Settled(game);
 			try
 			{
 				for (int pass = 0; pass < MaxPasses; pass++)
@@ -307,86 +352,222 @@ namespace InventoryKamera
 						SaveScreenshot(game, "archive-no-rows");
 						return;
 					}
-					if (firstBottom == null) firstBottom = bottoms[0];
-					int RowOf(int bottom) => (int)Math.Round((scrolled + bottom - firstBottom.Value) / pitch);
+					var cards = new List<StripName>();
+					foreach (int bottom in bottoms)
+						foreach (var card in RowCards(screen, bottom))
+							if (card.Item2 != Card.Empty)
+								cards.Add(new StripName { Bottom = bottom, Card = card.Item1, Kind = card.Item2, Column = Column(card.Item1, size), Name = CardName(screen, card.Item1) });
 
-					// Scrolled too far (the game may scroll faster when ticks come quickly): go back a tick at a
-					// time until the first row not read yet is on screen.
-					int nextRow = done.Count == 0 ? 0 : done.Max() + 1;
-					if (RowOf(bottoms[0]) > nextRow && backSteps < 20)
+					if (last != null)
 					{
-						if (backSteps == 0)
+						// A forward scroll moves the list up by 1 px to a screen at most; anything else is a wrong match
+						// (two cards with the same cut-off name, "Kamisato ..", in one column).
+						// After scrolling back, the list may be right where it was (0 px).
+						double expected = measure && pxPerTick > 0 ? lastTicks * pxPerTick : 0;
+						int? shift = last.Count == 0 ? null : ShiftFromNames(last, cards, backSteps > 0 ? 0 : 1, gridHeight, expected, pitch);
+						// Scrolling back only tells an overshoot from a misread when this screen's names could be read;
+						// with fewer than 3 the same scroll would look like an overshoot each time.
+						bool readable = cards.Count(c => c.Name != null) >= 3;
+						if (shift == null && last.Count > 0 && readable && backSteps < lastTicks + 2)
 						{
-							// That scroll went further per tick than measured before (the game may speed up when
-							// ticks come quickly): send fewer ticks from now on.
-							maxTicks = Math.Max(1, lastTicks - 1);
-							Logger.Debug("Obtain dates: scrolled past row {0}; scrolling back, then at most {1} ticks at a time", nextRow, maxTicks);
+							// None of the last screen's cards is on this one: the scroll went past rows not read yet, or
+							// the names were misread. First undo the whole scroll (the game may scroll further per tick
+							// when ticks come quickly, both ways), then back a tick at a time while the list still moves.
+							int back = backSteps == 0 ? lastTicks : 1;
+							screen = ScrollAndSettle(game, park, -back, screen, out bool movedBack);
+							if (movedBack)
+							{
+								backSteps += back;
+								measure = false;
+								continue;
+							}
 						}
-						backSteps++;
-						game.Scroll(grid, -1);
-						Pixels back = Settled(game);
-						int? moved = ScrollShift(screen, back);
-						screen.Dispose();
-						screen = back;
-						if (moved == null) { Logger.Warn("Obtain dates: couldn't tell how far the list scrolled; stopping here"); return; }
-						scrolled += moved.Value;
-						continue;
+						if (shift == null)
+						{
+							// Nothing to check against (no readable names, or not found again): estimate from the ticks
+							// sent, on the high side (a tick not measured yet counts as a row). Too high only numbers the
+							// rows on screen past where they are, so cards are clicked again; too low would put new
+							// cards on places already read, and skip them. After back-steps it can be negative.
+							double perTick = pxPerTick > 0 ? pxPerTick : pitch;
+							shift = (int)Math.Round(lastTicks * perTick * 1.25 - backSteps * perTick * 0.8);   // high both ways
+							result.RowsSkipped++;
+							Logger.Warn("Obtain dates: couldn't check a scroll against the cards read before; going on from an estimate ({0} px), so some cards may be clicked twice or missed", shift);
+							SaveScreenshot(game, "archive-scroll-lost");
+						}
+						else if (backSteps > 0)
+						{
+							// An overshoot, confirmed by finding the cards again: fewer ticks from now on.
+							// Undone whole: half as many; stepped back part way: the ticks that would have stayed in view.
+							maxTicks = Math.Max(1, backSteps >= lastTicks ? lastTicks / 2 : lastTicks - backSteps);
+							Logger.Debug("Obtain dates: scrolled past cards not read yet; back {0} ticks, at most {1} ticks a scroll from now on", backSteps, maxTicks);
+						}
+						else if (measure && lastTicks > 0)
+							// The furthest a tick has gone: overestimating sends fewer ticks, which only costs time.
+							pxPerTick = Math.Max(pxPerTick, shift.Value / (double)lastTicks);
+						scrolled += shift.Value;
 					}
 					backSteps = 0;
+					if (firstBottom == null) firstBottom = bottoms[0];
 
-					int newRows = 0;
-					foreach (int bottom in bottoms)
+					int fresh = 0, clicked = 0, charactersBefore = namesSeen.Count, unmatchedBefore = result.Unmatched.Count;
+					foreach (var card in cards)
 					{
-						int row = RowOf(bottom);
-						if (!done.Add(row)) continue;
-						newRows++;
-						foreach (var card in RowCards(screen, bottom))
+						int row = (int)Math.Round((scrolled + card.Bottom - firstBottom.Value) / pitch);
+						if (!done.Add(Tuple.Create(row, card.Column))) continue;
+						fresh++;
+						if (card.Kind == Card.Grey) { result.Grey++; continue; }
+						clicked++;
+						string read = ReadCard(game, card.Card, nameAndDate, today, result, namesSeen);
+						// Live scan 2 Dec: sorted Default (newest first), Amber, the first character everyone gets, is
+						// always the last card; the walk ends with her. In the first row she means the list is sorted
+						// the other way round, so the walk goes on.
+						if (read == "Amber" && row > 0)
 						{
-							if (card.Item2 == Card.Grey) { result.Grey++; continue; }
-							if (card.Item2 == Card.Empty) continue;
-							ReadCard(game, card.Item1, nameAndDate, today, result, namesSeen);
+							result.ReachedEnd = true;
+							Logger.Info("Obtain dates: Amber read, the last character in the list; done after {0} scrolls", pass);
+							return;
 						}
 					}
-					Logger.Debug("Obtain dates: pass {0}, {1} full rows on screen, {2} new", pass + 1, bottoms.Count, newRows);
-
-					// Aim two rows short of the rows on screen, so the last ones read stay in view even if a
-					// scroll goes further than the last one did.
-					int ticks = pxPerTick <= 0 ? 1 : Math.Max(1, (int)(Math.Max(1, bottoms.Count - 2) * pitch / pxPerTick));
-					// One tick more than last time at most: a fast scroll then still stays within a screen, where
-					// its distance can be measured.
-					ticks = Math.Min(ticks, Math.Min(maxTicks, lastTicks + 1));
-					lastTicks = ticks;
-					game.Scroll(grid, ticks);
-					Pixels next = Settled(game);
-					int? shift = ScrollShift(screen, next);
-					screen.Dispose();
-					screen = next;
-					if (shift == 0) { result.ReachedEnd = true; Logger.Debug("Obtain dates: end of the list"); return; }
-					if (shift == null)
+					Logger.Debug("Obtain dates: pass {0}, {1} full rows, {2} cards not seen before, {3} px down the list", pass + 1, bottoms.Count, fresh, scrolled);
+					// A backstop for a walk that has lost its place (live scan 2 Dec: it went round the last pages
+					// re-reading them): three pages in a row whose clicks only showed characters read before end
+					// it. Pages without clicks (only grey cards: characters you don't have) don't count either way.
+					bool learned = namesSeen.Count > charactersBefore || result.Unmatched.Count > unmatchedBefore;
+					if (learned) idlePages = 0;
+					else if (clicked > 0) idlePages++;
+					if (idlePages >= 3)
 					{
-						Logger.Warn("Obtain dates: couldn't tell how far the list scrolled; stopping here");
-						SaveScreenshot(game, "archive-scroll-unknown");
+						Logger.Warn("Obtain dates: three pages in a row brought no new character; stopping here");
+						SaveScreenshot(game, "archive-no-new");
 						return;
 					}
-					// The furthest a tick has gone: overestimating sends fewer ticks, which only costs time.
-					if (shift > 0) pxPerTick = Math.Max(pxPerTick, shift.Value / (double)ticks);
-					scrolled += shift.Value;
+					last = cards.Where(c => c.Name != null).ToList();
+
+					// A page: every full row but the last.
+					double page = Math.Max(1, bottoms.Count - 1) * pitch;
+					int ticks = pxPerTick <= 0 ? 2 : Math.Max(1, (int)(page / pxPerTick));
+					ticks = Math.Min(ticks, maxTicks);
+					screen = ScrollAndSettle(game, park, ticks, screen, out bool moved);
+					measure = true;
+					if (!moved)
+					{
+						// The end of the list, or a scroll the game missed: one more try. Its distance isn't measured,
+						// as the first scroll may still have landed late.
+						screen = ScrollAndSettle(game, park, 1, screen, out moved);
+						if (!moved) { result.ReachedEnd = true; Logger.Info("Obtain dates: end of the list after {0} scrolls", pass); return; }
+						ticks += 1;
+						measure = false;
+					}
+					lastTicks = ticks;
 				}
+				Logger.Warn("Obtain dates: stopped after {0} scrolls without reaching the end of the list; characters further down weren't read", MaxPasses);
 			}
 			finally
 			{
 				screen.Dispose();
-				if (!result.ReachedEnd && result.Passes >= MaxPasses)
-					Logger.Warn("Obtain dates: stopped after {0} scrolls without reaching the end of the list; characters further down weren't read", MaxPasses);
-				if (done.Count > 0)
-				{
-					result.RowsSkipped = done.Max() + 1 - done.Count;
-					if (result.RowsSkipped > 0) Logger.Warn("Obtain dates: {0} rows of cards were never on screen whole and weren't read", result.RowsSkipped);
-				}
+				if (result.RowsSkipped > 0) Logger.Warn("Obtain dates: {0} scrolls were estimated, not checked against the cards read before; some cards may have been clicked twice or missed", result.RowsSkipped);
 			}
 		}
 
-		private static void ReadCard(Game game, Rectangle card, Rectangle nameAndDate, DateTime today, Result result, HashSet<string> namesSeen)
+		internal sealed class StripName
+		{
+			internal int Bottom, Column;
+			internal Rectangle Card;
+			internal Card Kind;
+			internal string Name;   // null when the strip couldn't be read
+		}
+
+		/// <summary>
+		/// How far the list moved up since <paramref name="before"/>, from cards found again in the same column
+		/// (a name read a letter differently at another height still counts); the most common distance, so a
+		/// name that appears twice in a column ("Kamisato ..") doesn't throw it off. Null if no card is found.
+		/// </summary>
+		internal static int? ShiftFromNames(List<StripName> before, List<StripName> after) =>
+			ShiftFromNames(before, after, int.MinValue, int.MaxValue, 0, 0);
+
+		/// <summary>
+		/// As above, keeping only distances from <paramref name="min"/> to <paramref name="max"/>; and when only
+		/// one card was found again, only within <paramref name="slack"/> of <paramref name="expected"/> (if known).
+		/// </summary>
+		internal static int? ShiftFromNames(List<StripName> before, List<StripName> after, int min, int max, double expected, double slack)
+		{
+			var shifts = new List<int>();
+			foreach (var a in after)
+			{
+				if (a.Name == null) continue;
+				foreach (var b in before)
+					if (b.Column == a.Column && (b.Name == a.Name || (a.Name.Length >= 5 && Navigation.EditDistance(b.Name, a.Name) <= 1)))
+						shifts.Add(b.Bottom - a.Bottom);
+			}
+			shifts.RemoveAll(d => d < min || d > max);
+			if (shifts.Count == 0) return null;
+			// Bottoms are found within a few px: group distances that close and take the biggest group's middle.
+			// Equal groups (two cards with the same cut-off name): the one nearest the distance expected.
+			var best = shifts.Select(s => shifts.Where(t => Math.Abs(t - s) <= 6).OrderBy(t => t).ToList())
+				.OrderByDescending(g => g.Count).ThenBy(g => expected > 0 ? Math.Abs(g[g.Count / 2] - expected) : 0).First();
+			if (best.Count == 1 && expected > 0 && Math.Abs(best[0] - expected) > slack) return null;
+			return best[best.Count / 2];
+		}
+
+		private static int Column(Rectangle card, Size size)
+		{
+			int best = 0;
+			for (int c = 1; c < CardLefts.Length; c++)
+				if (Math.Abs(SX(CardLefts[c], size) - card.Left) < Math.Abs(SX(CardLefts[best], size) - card.Left)) best = c;
+			return best;
+		}
+
+		// Scrolls with the mouse parked, and returns the settled screen. Compared with a fresh screen taken just
+		// before (after the clicks, which light up the selected card), so only the scroll differs.
+		private static Pixels ScrollAndSettle(Game game, Point park, int ticks, Pixels old, out bool moved)
+		{
+			old.Dispose();
+			game.Move(park);
+			Pixels before = Settled(game);
+			game.Scroll(park, ticks);
+			// The game can start a scroll late: wait up to a second for the list to start moving, then for it to stop.
+			moved = false;
+			long start = game.Now();
+			while (!moved && game.Now() - start < ScrollStartMs)
+			{
+				game.Wait(100);
+				using (var s = game.Capture())
+				using (var now = new Pixels(s))
+					moved = MeanDiff(before, now, 0) >= 3;
+			}
+			Pixels after = Settled(game);
+			if (!moved) moved = MeanDiff(before, after, 0) >= 3;
+			before.Dispose();
+			return after;
+		}
+
+		/// <summary>
+		/// The name printed on a card's strip, as lower-case letters, or null if too little was read. Read
+		/// without clicking, to tell cards apart: on yours dark text on cream, on grey cards darker grey on grey.
+		/// </summary>
+		internal static string CardName(Pixels p, Rectangle card)
+		{
+			Size size = new Size(p.Width, p.Height);
+			var strip = Rectangle.FromLTRB(card.Left + SX(6, size), card.Bottom - SY(25, size), card.Right - SX(6, size), card.Bottom - SY(2, size));
+			strip.Intersect(new Rectangle(0, 0, p.Width, p.Height));
+			if (strip.Width < 4 || strip.Height < 4) return null;
+			var lums = new List<int>();
+			for (int y = strip.Top; y < strip.Bottom; y++)
+				for (int x = strip.Left; x < strip.Right; x++)
+					lums.Add(p.Lum(x, y));
+			lums.Sort();
+			int background = lums[lums.Count * 3 / 4];   // most of the strip is background
+			int cut = background * 72 / 100;
+			string read;
+			using (var text = Threshold(p, strip, (r, g, b) => (r + g * 2 + b) / 4 < cut))
+			using (var big = new Bitmap(text, text.Width * 2, text.Height * 2))
+				read = GenshinProcesor.AnalyzeText(big, Tesseract.PageSegMode.SingleLine);
+			string letters = Regex.Replace((read ?? "").ToLowerInvariant(), "[^a-z]", "");
+			return letters.Length >= 3 ? letters : null;
+		}
+
+		// Returns the character read (GOOD key), or null.
+		private static string ReadCard(Game game, Rectangle card, Rectangle nameAndDate, DateTime today, Result result, HashSet<string> namesSeen)
 		{
 			bool gaveUp;
 			using (var before = game.CaptureArea(nameAndDate))
@@ -399,7 +580,15 @@ namespace InventoryKamera
 			result.Clicked++;
 
 			ArchiveReader.Entry entry;
-			using (var screen = game.Capture()) entry = ArchiveReader.Read(screen, today);
+			using (var screen = game.Capture())
+			{
+				entry = ArchiveReader.Read(screen, today);
+				// Shown in the window's Character panel (Advanced and Classic) as each card is read.
+				string joined = entry.Status == ArchiveReader.Status.Obtained ? entry.Joined.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+					: entry.Status == ArchiveReader.Status.NotObtained ? "not yet obtained" : "unreadable";
+				using (var shown = screen.Clone(Rectangle.Intersect(nameAndDate, new Rectangle(Point.Empty, screen.Size)), screen.PixelFormat))
+					UserInterface.SetCharacter_Obtained(shown, entry.Character == "" ? entry.NameText.Trim() : entry.Character, joined);
+			}
 
 			string name = entry.Character;
 			if (name == "")
@@ -407,7 +596,7 @@ namespace InventoryKamera
 				string text = entry.NameText.Trim();
 				if (text == "") text = "(nothing read)";
 				if (!result.Unmatched.Contains(text)) result.Unmatched.Add(text);
-				return;
+				return null;
 			}
 			if (!namesSeen.Add(name))
 			{
@@ -418,9 +607,9 @@ namespace InventoryKamera
 					result.NoResponse++;
 					Logger.Warn("Obtain dates: the card at {0},{1} didn't respond to clicks; {2} was still showing", card.Left, card.Top, name);
 				}
-				return;
+				return null;
 			}
-			if (Character.IsMannequin(name)) { result.Mannequins++; Logger.Info("Obtain dates: {0} skipped (mannequin)", name); return; }
+			if (Character.IsMannequin(name)) { result.Mannequins++; Logger.Info("Obtain dates: {0} skipped (mannequin)", name); return null; }
 
 			switch (entry.Status)
 			{
@@ -436,6 +625,7 @@ namespace InventoryKamera
 					result.Unreadable++;
 					break;
 			}
+			return name;
 		}
 
 		// Waits for the list to stop moving after a scroll, then returns it.
@@ -488,7 +678,10 @@ namespace InventoryKamera
 				return columns >= 2;
 			}
 
-			var strips = Runs(top, bottom, Strip, SY(6, size), SY(15, size));
+			// The name's letters break a strip into an upper and a lower part (~7 px apart at 1080p); a gap of
+			// 10 keeps it whole, so its end is the card's bottom even under a light portrait that joins the upper
+			// part (found 2 Dec: the row was put 16 px too high).
+			var strips = Runs(top, bottom, Strip, SY(10, size), SY(15, size));
 			var rows = new List<int>();
 			if (strips.Count == 0) return rows;
 			int b0 = strips[0].Item2;

@@ -58,6 +58,14 @@ namespace InventoryKamera
 				return;
 			}
 
+			// 1.8.0: the buttons are greyed then, but this also covers any other way in.
+			if (!ScanSections.AnythingToScan(Properties.Settings.Default))
+			{
+				Logger.Info("Scan not started: nothing is ticked");
+				UserInterface.SetProgramStatus("Nothing selected to scan", ok: false);
+				return;
+			}
+
 			UserInterface.ResetAll();
 
 			UserInterface.SetProgramStatus("Scanning");
@@ -90,6 +98,7 @@ namespace InventoryKamera
 				$"\tWeapons:\t\t\t\t {settings.ScanWeapons}\n" +
 				$"\tArtifacts:\t\t\t\t {settings.ScanArtifacts}\n" +
 				$"\tCharacters:\t\t\t\t {settings.ScanCharacters}\n" +
+				$"\tObtain Dates:\t\t\t {settings.ReadObtainDates}\n" +
 				$"\tDev Items:\t\t\t\t {settings.ScanCharDevItems}\n" +
 				$"\tMaterials:\t\t\t\t {settings.ScanMaterials}\n" +
 				$"\tMin Weapon Rarity:\t\t {settings.MinimumWeaponRarity}\n" +
@@ -137,15 +146,26 @@ namespace InventoryKamera
 					GOOD good = new GOOD(Data);
 					Logger.Info("Data converted to GOOD");
 
+					// Obtain dates read without the character scan go to a file of their own (1.8.0). An empty
+					// GOOD file isn't written next to it.
+					string datesFile = null;
+					ObtainDatesFile.Files(settings.ScanCharacters, settings.ReadObtainDates, Data.ObtainDates.Count, good.IsEmpty, out bool writeDates, out bool writeGood);
+					if (writeDates)
+					{
+						datesFile = ObtainDatesFile.Write(outputPath, Data.ObtainDates, DateTime.Now);
+						Logger.Info("Exported obtain dates to {0}", datesFile);
+					}
+
 					// Make Json File
-					string outputFile = good.WriteToJSON(outputPath);
-					Logger.Info("Exported data");
+					string outputFile = writeGood ? good.WriteToJSON(outputPath) : null;
+					if (writeGood) Logger.Info("Exported data to {0}", outputFile);
+					else Logger.Info("GOOD file skipped: nothing in it besides the obtain dates");
 
 					UserInterface.SetProgramStatus("Finished");
 					// No "upload to Genshin Optimizer?" prompt after a scan. The
 					// "Open Genshin Optimizer" button still does it on request.
 					window.ScanEnded("Scan complete",
-						good.CompletionSummary(outputFile, UserInterface.ErrorCount), MessageBoxIcon.Information);
+						good.CompletionSummary(outputFile, UserInterface.ErrorCount, datesFile, Data.ObtainDates.Count), MessageBoxIcon.Information);
 				}
 				catch (ThreadAbortException)
 				{
