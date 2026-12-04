@@ -11,7 +11,7 @@ This scanner exports in `.GOOD`, a JSON-based exporting format, which allows you
 ## Download
 [LATEST DOWNLOAD HERE](https://github.com/Randell157/Inventory_Kamera_Fork/releases/latest) <- CLICK ME NOT THE "CODE" BUTTON NEAR THE TOP OF THIS PAGE
 
-**Tested with Genshin Impact 7.2** (Inventory Kamera 1.7.0, November 2026): a full scan of weapons, artifacts, characters and materials from the Simple look, and a filtered scan from Advanced, at 1920×1080.
+**Tested with Genshin Impact 7.2** (Inventory Kamera 1.8.0, December 2026): a full scan of weapons, artifacts, characters with their obtain dates, character development items and materials at 1920×1080, and the export loaded into Genshin Optimizer.
 
 ## DISCORD
 The Discord server of the original Inventory Kamera project (not run by this fork): https://discord.gg/zh56aVWe3U

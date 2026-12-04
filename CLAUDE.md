@@ -37,6 +37,7 @@ Each OCR bug ends with a test that reads the failing screenshot from `IK_TEST_IM
 
 - Keep the MIT `LICENSE` and its copyright notice intact.
 - The README must credit Andrewthe13th (original) and taiwenlee (the fork this is based on). Credit any adapted code, such as dmitry-shishkin's or rogerioth's (both MIT), in the commit message and README.
+- When the user reports a live scan on a newly released version, update the README's "Tested with Genshin Impact …" line near the top: game data version (from the log's "Game Version Data"), app version, month and year, what was scanned (from the log's scan settings), resolution, and whether the export loaded in Genshin Optimizer. Only state what the log or the user confirms.
 - Keep the README's "Changes since taiwenlee's 1.4.5" section current. Every user-visible change (feature, fix, behavior or look) gets a line under the matching heading in the same change that builds it: under "Not released yet" until it ships, then moved to its heading with the release version in brackets as part of the release commit. Write it for users, not as a commit log.
 - Commit only when the user asks. Push only when the user asks.
 - Show a plan before changing code. Give each change "finished when" checks and verify them one by one.
