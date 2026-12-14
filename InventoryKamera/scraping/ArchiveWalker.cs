@@ -48,6 +48,7 @@ namespace InventoryKamera
 			internal Action<Point> Move;                   // the mouse, without clicking
 			internal Action<Point, int> Scroll;            // with the mouse at the point; ticks > 0 scroll down
 			internal Action Escape;
+			internal Action<WindowsInput.Native.VirtualKeyCode> Press;   // any other key (1.9.0: F3 and Q)
 			internal Action WaitUi;                        // after opening or closing a screen
 			internal Action<int> Wait;
 			internal Func<long> Now;                       // ms
@@ -79,6 +80,7 @@ namespace InventoryKamera
 					Navigation.Scroll(ticks > 0 ? Navigation.Direction.DOWN : Navigation.Direction.UP, Math.Abs(ticks), 20);
 				},
 				Escape = () => Navigation.sim.Keyboard.KeyPress(Navigation.escapeKey),
+				Press = key => Navigation.sim.Keyboard.KeyPress(key),
 				WaitUi = () => Navigation.SystemWait(Navigation.Speed.UI),
 				Wait = ms => Navigation.Wait(ms),
 				Now = () => clock.ElapsedMilliseconds,
@@ -213,11 +215,13 @@ namespace InventoryKamera
 		/// world one Esc opens it; from the archive one Esc goes back to it; from another screen it takes two.
 		/// False if it still isn't showing after two presses.
 		/// </summary>
-		internal static bool EnsurePaimonMenu(Game game)
+		/// <param name="context">Log prefix ("Start", "Currency").</param>
+		/// <param name="screenshot">Where a failure's screenshot goes, under logging.</param>
+		internal static bool EnsurePaimonMenu(Game game, string context = "Start", string screenshot = "characters/start-no-menu")
 		{
 			Place at = Where(game);
 			if (at == Place.Menu) return true;
-			Logger.Info("Start: {0}; pressing Esc for the Paimon menu", at == Place.Archive ? "in the Character Archive" : "not on the Paimon menu");
+			Logger.Info("{0}: {1}; pressing Esc for the Paimon menu", context, at == Place.Archive ? "in the Character Archive" : "not on the Paimon menu");
 			game.Escape();
 			game.WaitUi();
 			if (Where(game) == Place.Menu) return true;
@@ -226,8 +230,8 @@ namespace InventoryKamera
 			game.Escape();
 			game.WaitUi();
 			if (Where(game) == Place.Menu) return true;
-			Logger.Warn("Start: the Paimon menu isn't showing after two Esc presses");
-			SaveScreenshot(game, "start-no-menu");
+			Logger.Warn("{0}: the Paimon menu isn't showing after two Esc presses", context);
+			SaveScreenshotAs(game, screenshot);
 			return false;
 		}
 
@@ -244,7 +248,7 @@ namespace InventoryKamera
 			if (Where(game) != Place.Menu) Logger.Warn("Obtain dates: the Paimon menu isn't showing after the archive; the next scans may not find their tabs");
 		}
 
-		private static bool WaitUntil(Game game, int limitMs, Func<Bitmap, bool> test)
+		internal static bool WaitUntil(Game game, int limitMs, Func<Bitmap, bool> test)
 		{
 			long start = game.Now();
 			while (game.Now() - start < limitMs)
@@ -814,14 +818,19 @@ namespace InventoryKamera
 			return result;
 		}
 
-		private static void SaveScreenshot(Game game, string name)
+		private static void SaveScreenshot(Game game, string name) => SaveScreenshotAs(game, "characters/" + name);
+
+		// path: under logging, without .png ("currency/wish-not-open").
+		internal static void SaveScreenshotAs(Game game, string path)
 		{
 			try
 			{
-				Directory.CreateDirectory("./logging/characters");
-				using (var screen = game.Capture()) screen.Save($"./logging/characters/{name}.png");
+				string file = Path.Combine("logging", path + ".png");
+				Directory.CreateDirectory(Path.GetDirectoryName(file));
+				using (var screen = game.Capture()) screen.Save(file);
 			}
-			catch (Exception ex) { Logger.Warn(ex, "Could not save the {0} screenshot", name); }
+			catch (ThreadAbortException) { throw; }
+			catch (Exception ex) { Logger.Warn(ex, "Could not save the {0} screenshot", path); }
 		}
 
 		#endregion Helpers

@@ -260,6 +260,7 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - Obtain dates are no longer lost when Characters is ticked but only some characters, or none, were read (for example with "Only the first 5 characters"). All the dates then also go to their own `genshinData_obtained_<date>.json` file, as when only Read obtain dates is ticked.
 - `Open Genshin Optimizer` after a scan sends the same data the scan wrote to its file, even if options were changed since.
 - The "3★ and up" text in Simple's summary lines and next to Advanced's rarity stars draws the ★ in the same style as the text. Before, it came from a fallback font and looked heavier than the digits, most visibly at 150% and 175% zoom.
+- **Count primogems and fates**: at the end of a scan, Inventory Kamera opens the Wish screen (F3), reads Primogems, Intertwined and Acquaint Fates, Masterless Starglitter and Stardust, and returns to the Paimon menu. They go to their own `genshinData_currency_<date>.json` file with `pullsAvailable` (Primogems ÷ 160 + Intertwined Fates + Starglitter ÷ 5, rounded down). A number that can't be read is left empty and reported, never guessed. 16:9 screens only; uses the game's default F3 and Q keys.
 
 ### Look and feel
 - **Three looks** from a new `View` menu: Simple (the default for new installs), Advanced and Classic (the 1.4.5 window). Switching is instant and remembered. (1.7.0)

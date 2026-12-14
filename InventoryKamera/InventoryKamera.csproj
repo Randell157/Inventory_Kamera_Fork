@@ -61,6 +61,7 @@
     <Compile Include="scraping\ArtifactScraper.cs" />
     <Compile Include="scraping\ArchiveReader.cs" />
     <Compile Include="scraping\WishReader.cs" />
+    <Compile Include="scraping\WishPass.cs" />
     <Compile Include="scraping\ArchiveWalker.cs" />
     <Compile Include="scraping\CardSettle.cs" />
     <Compile Include="scraping\ScreenSettle.cs" />
@@ -74,6 +75,7 @@
     <Compile Include="scraping\CharacterScraper.cs" />
     <Compile Include="data\GOOD.cs" />
     <Compile Include="data\ObtainDatesFile.cs" />
+    <Compile Include="data\CurrencyFile.cs" />
     <Compile Include="data\ScanSettings.cs" />
     <Compile Include="ui\ExecutablesForm.cs">
       <SubType>Form</SubType>

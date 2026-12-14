@@ -101,6 +101,7 @@ namespace InventoryKamera
 				$"\tArtifacts:\t\t\t\t {settings.ScanArtifacts}\n" +
 				$"\tCharacters:\t\t\t\t {settings.ScanCharacters}\n" +
 				$"\tObtain Dates:\t\t\t {settings.ReadObtainDates}\n" +
+				$"\tCurrency:\t\t\t\t {settings.CountCurrency}\n" +
 				$"\tDev Items:\t\t\t\t {settings.ScanCharDevItems}\n" +
 				$"\tMaterials:\t\t\t\t {settings.ScanMaterials}\n" +
 				$"\tMin Weapon Rarity:\t\t {settings.MinimumWeaponRarity}\n" +
@@ -159,16 +160,27 @@ namespace InventoryKamera
 						Logger.Info("Exported obtain dates to {0}", datesFile);
 					}
 
+					// 1.9.0: primogems and fates go to a file of their own too.
+					string currencyFile = null;
+					bool writeCurrency = CurrencyFile.Needed(settings.CountCurrency, Data.Currency);
+					// Nothing read: the pass (or the 16:9 check) has already said why in the error log.
+					if (writeCurrency)
+					{
+						currencyFile = CurrencyFile.Write(outputPath, Data.Currency, DateTime.Now);
+						Logger.Info("Exported primogems and fates to {0}", currencyFile);
+					}
+					writeGood = writeGood && CurrencyFile.GoodNeeded(good.IsEmpty, writeDates, writeCurrency);
+
 					// Make Json File
 					string outputFile = writeGood ? good.WriteToJSON(outputPath) : null;
 					if (writeGood) Logger.Info("Exported data to {0}", outputFile);
-					else Logger.Info("GOOD file skipped: nothing in it besides the obtain dates");
+					else Logger.Info("GOOD file skipped: nothing in it besides the obtain dates or currency");
 
 					UserInterface.SetProgramStatus("Finished");
 					// No "upload to Genshin Optimizer?" prompt after a scan. The
 					// "Open Genshin Optimizer" button still does it on request.
 					window.ScanEnded("Scan complete",
-						good.CompletionSummary(outputFile, UserInterface.ErrorCount, datesFile, Data.ObtainDates.Count), MessageBoxIcon.Information);
+						good.CompletionSummary(outputFile, UserInterface.ErrorCount, datesFile, Data.ObtainDates.Count, currencyFile, Data.Currency), MessageBoxIcon.Information);
 				}
 				catch (ThreadAbortException)
 				{

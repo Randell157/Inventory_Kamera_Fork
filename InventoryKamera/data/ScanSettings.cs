@@ -15,6 +15,7 @@ namespace InventoryKamera
 		internal bool ScanArtifacts { get; private set; }
 		internal bool ScanCharacters { get; private set; }
 		internal bool ReadObtainDates { get; private set; }
+		internal bool CountCurrency { get; private set; }
 		internal bool ScanCharDevItems { get; private set; }
 		internal bool ScanMaterials { get; private set; }
 		internal decimal MinimumWeaponRarity { get; private set; }
@@ -38,6 +39,7 @@ namespace InventoryKamera
 			ScanArtifacts = s.ScanArtifacts,
 			ScanCharacters = s.ScanCharacters,
 			ReadObtainDates = s.ReadObtainDates,
+			CountCurrency = s.CountCurrency,
 			ScanCharDevItems = s.ScanCharDevItems,
 			ScanMaterials = s.ScanMaterials,
 			MinimumWeaponRarity = s.MinimumWeaponRarity,

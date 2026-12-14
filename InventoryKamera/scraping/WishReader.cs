@@ -218,22 +218,32 @@ namespace InventoryKamera
 		internal static bool IsSixteenByNine(Size screen) =>
 			screen.Height > 0 && Math.Abs(screen.Width / (double)screen.Height - 16 / 9.0) < 0.01;
 
-		internal static Counts Read(Bitmap screen)
+		// White label text over the orange or purple tag: the archive's bright, unsaturated filter.
+		// Labels in other game languages, or the Beginners' Wish, give Unknown: then no Fates are used.
+		internal static string ReadLabel(Bitmap screen)
+		{
+			using (var mask = TextOnly(screen, Scale(LabelArea, screen.Size), ArchiveReader.IsBrightText))
+				return GenshinProcesor.AnalyzeText(mask).Trim();
+		}
+
+		/// <summary>Which banner is showing; Unknown when it isn't the Wish screen (or not 16:9).</summary>
+		internal static Banner ReadBanner(Bitmap screen) =>
+			IsSixteenByNine(screen.Size) ? ParseBanner(ReadLabel(screen)) : Banner.Unknown;
+
+		/// <param name="known">The banner already recognised on this screen (the Wish pass checks it first), so a
+		/// label misread on this capture can't drop the Fate number. Unknown: read the label here.</param>
+		internal static Counts Read(Bitmap screen, Banner known = Banner.Unknown)
 		{
 			if (!IsSixteenByNine(screen.Size))
 			{
 				Logger.Warn("Wish screen: {0}x{1} isn't 16:9; counts not read", screen.Width, screen.Height);
 				return new Counts();
 			}
-			string label;
-			// White label text over the orange or purple tag: the archive's bright, unsaturated filter.
-			// Labels in other game languages, or the Beginners' Wish, give Unknown: then no Fates are used.
-			using (var mask = TextOnly(screen, Scale(LabelArea, screen.Size), ArchiveReader.IsBrightText))
-				label = GenshinProcesor.AnalyzeText(mask).Trim();
+			string label = known == Banner.Unknown ? ReadLabel(screen) : "(" + known + ", recognised before)";
 			var counts = new Counts
 			{
 				LabelText = label,
-				Banner = ParseBanner(label),
+				Banner = known != Banner.Unknown ? known : ParseBanner(label),
 				PrimogemText = ReadArea(screen, PrimogemArea),
 				FateText = ReadArea(screen, FateArea),
 			};

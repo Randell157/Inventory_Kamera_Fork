@@ -21,6 +21,7 @@ namespace InventoryKamera
 		public List<Character> Characters;
 		// 1.8.0: when each character joined the party (GOOD key → date), read from the Character Archive.
 		internal Dictionary<string, DateTime> ObtainDates = new Dictionary<string, DateTime>();
+		internal Currency Currency;   // 1.9.0: null unless the currency pass ran
 
 		[JsonProperty]
 		public Inventory Inventory;
@@ -73,7 +74,7 @@ namespace InventoryKamera
 			UserInterface.SetProgramStatus("Scanning");
 		}
 
-		private static readonly string[] ScreenshotFolders = { "weapons", "artifacts", "characters", "materials" };
+		private static readonly string[] ScreenshotFolders = { "weapons", "artifacts", "characters", "materials", "currency" };
 
 		// Empties the previous scan's screenshot folders without making the scan wait. A full scan
 		// leaves 20,000+ files, and deleting them took long enough that the scan looked stuck.
@@ -320,6 +321,28 @@ namespace InventoryKamera
 				}
 				Navigation.MainMenuScreen();
 				Logger.Info("Done scanning materials");
+			}
+
+			// 1.9.0: last, so a Wish screen that doesn't close can't spoil the scans above. Measured on 16:9 only.
+			if (ScanSettings.Current.CountCurrency)
+			{
+				Logger.Info("Counting primogems and fates...");
+				if (Navigation.GetAspectRatio() != new System.Drawing.Size(16, 9))
+					UserInterface.AddError("Primogems and fates are only counted on 16:9 screens (like 1920x1080), so they were skipped.");
+				else
+					try
+					{
+						var pass = WishPass.Run(ArchiveWalker.Live(), s => UserInterface.SetProgramStatus(s));
+						Currency = pass.Currency;
+						foreach (string problem in pass.Problems) UserInterface.AddError(problem);
+					}
+					catch (ThreadAbortException) { }
+					catch (Exception ex)
+					{
+						UserInterface.AddError(ex.Message + "\n" + ex.StackTrace);
+					}
+				UserInterface.SetProgramStatus("Scanning");
+				Logger.Info("Done counting primogems and fates");
 			}
 		}
 

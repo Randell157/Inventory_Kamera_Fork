@@ -10,7 +10,7 @@ namespace InventoryKamera
 	{
 		// The settings that decide which sections are on.
 		private static readonly string[] Triggers = { "ScanWeapons", "ScanArtifacts", "ScanCharacters", "EquipWeapons", "EquipArtifacts", "ReadObtainDates",
-			"ScanCharDevItems", "ScanMaterials" };
+			"ScanCharDevItems", "ScanMaterials", "CountCurrency" };
 
 		internal static bool Affects(string setting) => Array.IndexOf(Triggers, setting) >= 0;
 
@@ -25,11 +25,11 @@ namespace InventoryKamera
 
 		// 1.8.0: Scan is greyed while nothing is ticked, so a click can't start a scan that reads nothing
 		// (an empty scan used to write an empty GOOD file over the last one in the same minute).
-		internal static bool AnythingToScan(bool weapons, bool artifacts, bool characters, bool devItems, bool materials, bool obtainDates) =>
-			weapons || artifacts || characters || devItems || materials || obtainDates;
+		internal static bool AnythingToScan(bool weapons, bool artifacts, bool characters, bool devItems, bool materials, bool obtainDates, bool currency = false) =>
+			weapons || artifacts || characters || devItems || materials || obtainDates || currency;
 
 		internal static bool AnythingToScan(Properties.Settings s) =>
-			AnythingToScan(s.ScanWeapons, s.ScanArtifacts, s.ScanCharacters, s.ScanCharDevItems, s.ScanMaterials, s.ReadObtainDates);
+			AnythingToScan(s.ScanWeapons, s.ScanArtifacts, s.ScanCharacters, s.ScanCharDevItems, s.ScanMaterials, s.ReadObtainDates, s.CountCurrency);
 
 		// What a greyed Scan button says (Windows shows no tooltip on a disabled button).
 		internal const string NothingSelected = "Nothing selected";
