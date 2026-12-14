@@ -510,8 +510,8 @@ namespace InventoryKamera.Tests
 		});
 
 		// The user's five archive pages of 2 Dec 2026 (game 7.2, sorted Default), in scroll order.
-		private static readonly string[] Pages = { "GenshinImpact_T8LcJ8RpY1.jpg", "GenshinImpact_93uoWlqwkp.jpg", "GenshinImpact_J0wMBubMvL.jpg",
-			"GenshinImpact_Z0SpHiG4TH.jpg", "GenshinImpact_8Qiy38m9vf.jpg" };
+		private static readonly string[] Pages = { "archive-page-1-mitya-vesna-nefer-1920x1080.jpg", "archive-page-2-dahlia-iansan-arlecchino-1920x1080.jpg", "archive-page-3-furina-wriothesley-cyno-1920x1080.jpg",
+			"archive-page-4-yelan-shenhe-rosaria-1920x1080.jpg", "archive-page-5-xinyan-jean-razor-1920x1080.jpg" };
 
 		private static List<ArchiveWalker.StripName> Strips(Pixels p) =>
 			ArchiveWalker.FullRowBottoms(p).SelectMany(b => ArchiveWalker.RowCards(p, b).Select((c, col) => new ArchiveWalker.StripName

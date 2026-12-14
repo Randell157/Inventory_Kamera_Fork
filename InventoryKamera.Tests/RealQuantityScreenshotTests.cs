@@ -30,17 +30,17 @@ namespace InventoryKamera.Tests
         // True counts from the user's 6-Nov scans (each shows "37") and the 21-Nov full scan
         // (Deathly Statuette shows "11"; its small sizes read "", 1, 1, 11, 11 — item 19).
         [DataTestMethod]
-        [DataRow("DandelionSeed_Quantity.png", 37)]
-        [DataRow("PineAmber_Quantity.png", 37)]
-        [DataRow("SkysplitGembloom_Quantity.png", 37)]
-        [DataRow("Trishiraite_Quantity.png", 37)]
-        [DataRow("DeathlyStatuette_Quantity.png", 11)]
+        [DataRow("material-quantity-dandelion-seed.png", 37)]
+        [DataRow("material-quantity-pine-amber.png", 37)]
+        [DataRow("material-quantity-skysplit-gembloom.png", 37)]
+        [DataRow("material-quantity-trishiraite.png", 37)]
+        [DataRow("material-quantity-deathly-statuette.png", 11)]
         // 21-Nov 16:57 scan: frame specks near the bottom corners made these read one digit short (19b).
-        [DataRow("LightlessMass_Quantity-short.png", 71)]
-        [DataRow("ErodedHorn_Quantity-short.png", 52)]
-        [DataRow("DeathlyStatuette_Quantity-short.png", 11)]
-        [DataRow("PrecisionDriveShaft_Quantity-short.png", 12)]
-        [DataRow("ConcealedClaw_Quantity-ok.png", 989)]
+        [DataRow("material-quantity-lightless-mass-short.png", 71)]
+        [DataRow("material-quantity-eroded-horn-short.png", 52)]
+        [DataRow("material-quantity-deathly-statuette-short.png", 11)]
+        [DataRow("material-quantity-precision-drive-shaft-short.png", 12)]
+        [DataRow("material-quantity-concealed-claw-ok.png", 989)]
         public void ReadsTheRealCount(string file, int expected)
         {
             Assert.AreEqual(expected, Parse(file), file);
@@ -51,7 +51,7 @@ namespace InventoryKamera.Tests
         [TestMethod]
         public void MedakaIsReadCorrectlyOrReportedUnknown()
         {
-            int actual = Parse("Medaka_Quantity.png");
+            int actual = Parse("material-quantity-medaka.png");
             Console.WriteLine("Medaka read as " + actual);
             CollectionAssert.Contains(new[] { 0, 10, 11 }, actual, "Medaka read as a wrong number: " + actual);
         }
