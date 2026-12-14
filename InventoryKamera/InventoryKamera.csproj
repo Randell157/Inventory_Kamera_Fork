@@ -76,6 +76,7 @@
     <Compile Include="data\GOOD.cs" />
     <Compile Include="data\ObtainDatesFile.cs" />
     <Compile Include="data\CurrencyFile.cs" />
+    <Compile Include="data\SinceLastScan.cs" />
     <Compile Include="data\ScanSettings.cs" />
     <Compile Include="ui\ExecutablesForm.cs">
       <SubType>Form</SubType>
@@ -113,6 +114,7 @@
     <Compile Include="ui\Looks.cs" />
     <Compile Include="ui\ScanSession.cs" />
     <Compile Include="ui\HelpMenu.cs" />
+    <Compile Include="ui\CurrencyText.cs" />
     <Compile Include="ui\ObtainDatesText.cs" />
     <Compile Include="ui\TipText.cs" />
     <Compile Include="ui\Theme.cs" />
@@ -128,6 +130,7 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="ui\LookMenu.cs" />
+    <Compile Include="ui\ScanCompleteWindow.cs" />
     <Compile Include="ui\ScanWindows.cs" />
     <Compile Include="ui\simple\SimpleText.cs" />
     <Compile Include="ui\simple\SimpleForm.cs" />

@@ -20,8 +20,8 @@ namespace InventoryKamera
 
 		private readonly MenuStrip menu = new MenuStrip();
 		internal readonly CheckBox Weapons = new ZoomCheckBox(), Artifacts = new ZoomCheckBox(), Characters = new ZoomCheckBox(), DevItems = new ZoomCheckBox(), Materials = new ZoomCheckBox();
-		internal readonly CheckBox LogScreenshots = new ZoomCheckBox(), EquipWeapons = new ZoomCheckBox(), EquipArtifacts = new ZoomCheckBox(), ObtainDates = new ZoomCheckBox();
-		private Label obtainDatesHint;
+		internal readonly CheckBox LogScreenshots = new ZoomCheckBox(), EquipWeapons = new ZoomCheckBox(), EquipArtifacts = new ZoomCheckBox(), ObtainDates = new ZoomCheckBox(), Currency = new ZoomCheckBox();
+		private Label obtainDatesHint, currencyHint;
 		internal readonly ComboBox ScanSpeed = new ComboBox();
 		private readonly Label scanSpeedHint = new ThemedLabel();
 		internal ScanSpeedTips SpeedTips { get; private set; }
@@ -68,6 +68,7 @@ namespace InventoryKamera
 			BuildArtifactsGroup();
 			BuildCharactersGroup();
 			BuildObtainDatesGroup();
+			BuildCurrencyGroup();
 			BuildNamesGroup();
 			BuildRightColumn();
 
@@ -104,7 +105,7 @@ namespace InventoryKamera
 			Controls.Add(menu);
 		}
 
-		private GroupBox weaponsGroup, artifactsGroup, charactersGroup, obtainDatesGroup, namesGroup;
+		private GroupBox weaponsGroup, artifactsGroup, charactersGroup, obtainDatesGroup, currencyGroup, namesGroup;
 
 		private GroupBox Group(string text, Rectangle bounds)
 		{
@@ -254,6 +255,21 @@ namespace InventoryKamera
 			group.Controls.Add(ObtainDates);
 			obtainDatesHint = new ThemedLabel { Text = ObtainDatesText.Hint, AutoSize = true, ForeColor = UserInterface.OkColor, Location = new Point(27, 42) };
 			group.Controls.Add(obtainDatesHint);
+		}
+
+		// 1.9.0 (mockup "currency-popup", 2A): its own box right of Obtain dates, in the room under Artifacts,
+		// the same pattern (checkbox + green note). Works on its own, so it's never greyed with another box.
+		private void BuildCurrencyGroup()
+		{
+			var group = currencyGroup = Group(CurrencyText.GroupTitle, new Rectangle(Left_ + Half + 10, 388, Half, 68));
+			Currency.Text = CurrencyText.Label;
+			Currency.AutoSize = true;
+			Currency.Location = new Point(10, 20);
+			Bind(Currency, "Checked", "CountCurrency");
+			tips.SetToolTip(Currency, CurrencyText.Tip);
+			group.Controls.Add(Currency);
+			currencyHint = new ThemedLabel { Text = CurrencyText.Hint, AutoSize = true, ForeColor = UserInterface.OkColor, Location = new Point(27, 42) };
+			group.Controls.Add(currencyHint);
 		}
 
 		private void BuildNamesGroup()
@@ -456,7 +472,7 @@ namespace InventoryKamera
 			ScanSections.EnableContents(weaponsGroup, Settings.ScanWeapons);
 			ScanSections.EnableContents(artifactsGroup, Settings.ScanArtifacts);
 			ScanSections.EnableContents(charactersGroup, Settings.ScanCharacters);
-			// The Obtain dates box is never greyed: the dates can be read on their own.
+			// The Obtain dates and Primogems and fates boxes are never greyed: both can be read on their own.
 			ScanSections.EnableContents(namesGroup, ScanSections.NamesUsed(Settings));
 			foreach (var (box, _, key) in Names) CheckName(box, key);   // field colour follows Enabled
 			ShowScanButton();
@@ -570,6 +586,8 @@ namespace InventoryKamera
 
 		public void ScanEnded(string title, string message, MessageBoxIcon icon) =>
 			ScanWindows.ShowScanEnded(this, title, message, icon);
+
+		void IScanWindow.ScanCompleted(ScanReport report) => ScanWindows.ShowScanComplete(this, report);
 
 		public void ScanStopped(bool hasData)
 		{

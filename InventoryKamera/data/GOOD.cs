@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -108,18 +109,9 @@ namespace InventoryKamera
         // separate obtain dates file, when there is one.
         internal string CompletionSummary(string outputFile, int errorCount, string datesFile = null, int dateCount = 0, string currencyFile = null, Currency currency = null)
         {
-            var parts = new List<string>();
-            void Add(int count, string one, string many) { if (count > 0) parts.Add($"{count} {(count == 1 ? one : many)}"); }
-            Add(Characters?.Count ?? 0, "character", "characters");
-            Add(Weapons?.Count ?? 0, "weapon", "weapons");
-            Add(Artifacts?.Count ?? 0, "artifact", "artifacts");
-            Add(Materials?.Count ?? 0, "material", "materials");
-            if (datesFile != null) Add(dateCount, "obtain date", "obtain dates");
-            if (currencyFile != null) parts.Add(currency?.PullsAvailable is int pulls ? $"primogems and fates ({pulls} {(pulls == 1 ? "pull" : "pulls")} available)" : "primogems and fates");
-
             var lines = new List<string>
             {
-                parts.Count > 0 ? "Exported: " + string.Join(", ", parts) : "Nothing was exported.",
+                ExportedLine(datesFile != null, dateCount, currencyFile != null, currency, pullsInLine: true),
                 "",
             };
             if (outputFile != null) lines.Add("File: " + Path.GetFileName(outputFile));
@@ -130,6 +122,21 @@ namespace InventoryKamera
             lines.Add(errorCount == 0 ? "No errors."
                 : $"{errorCount} {(errorCount == 1 ? "error" : "errors")}: see the error log in the window.");
             return string.Join(Environment.NewLine, lines);
+        }
+
+        // "Exported: 98 characters, 325 weapons, …" or "Nothing was exported." The scan-complete window (1.9.0) shows
+        // the pulls in a line of their own, so it leaves them out here.
+        internal string ExportedLine(bool datesWritten, int dateCount, bool currencyWritten, Currency currency, bool pullsInLine)
+        {
+            var parts = new List<string>();
+            void Add(int count, string one, string many) { if (count > 0) parts.Add($"{count.ToString("N0", CultureInfo.InvariantCulture)} {(count == 1 ? one : many)}"); }
+            Add(Characters?.Count ?? 0, "character", "characters");
+            Add(Weapons?.Count ?? 0, "weapon", "weapons");
+            Add(Artifacts?.Count ?? 0, "artifact", "artifacts");
+            Add(Materials?.Count ?? 0, "material", "materials");
+            if (datesWritten) Add(dateCount, "obtain date", "obtain dates");
+            if (currencyWritten) parts.Add(pullsInLine && currency?.PullsAvailable is int pulls ? $"primogems and fates ({pulls} {(pulls == 1 ? "pull" : "pulls")} available)" : "primogems and fates");
+            return parts.Count > 0 ? "Exported: " + string.Join(", ", parts) : "Nothing was exported.";
         }
 
         /// <summary>Writes the export and returns the full path of the file.</summary>

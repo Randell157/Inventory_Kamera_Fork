@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -11,6 +13,8 @@ namespace InventoryKamera
 	// folder, send the scan to Genshin Optimizer. Moved out of MainForm for 1.7, unchanged.
 	internal static class ScanWindows
 	{
+		private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
+
 		// The game usually has focus when a scan ends, and Windows won't let the window jump in front
 		// of it. So flash the taskbar button until the window is brought forward, and show a summary
 		// popup (OK only, no questions).
@@ -22,6 +26,65 @@ namespace InventoryKamera
 				MessageBox.Show(window, message, title, MessageBoxButtons.OK, icon);
 			});
 		}
+
+		// 1.9.0: a finished scan gets the app's own window (mockup "currency-popup", 3A): pulls, what changed since the
+		// last scan, the files, and an Open folder button. Stopped and failed scans keep the message box.
+		internal static void ShowScanComplete(Form window, ScanReport report)
+		{
+			window.BeginInvoke((MethodInvoker)delegate
+			{
+				FlashTaskbar(window.Handle);
+				using (var complete = new ScanCompleteWindow(report))
+				{
+					Zoom.Apply(complete, Zoom.Current(window));
+					complete.ShowDialog(window);
+				}
+			});
+		}
+
+		// The files that can be selected in Explorer: those that exist in the first one's folder (Explorer selects
+		// items of one folder). Null folder when none exists.
+		internal static (string Folder, List<string> Files) Selection(IEnumerable<string> files)
+		{
+			var existing = (files ?? Enumerable.Empty<string>()).Where(f => !string.IsNullOrEmpty(f) && File.Exists(f)).ToList();
+			if (existing.Count == 0) return (null, existing);
+			string folder = Path.GetDirectoryName(Path.GetFullPath(existing[0]));
+			return (folder, existing.Where(f => string.Equals(Path.GetDirectoryName(Path.GetFullPath(f)), folder, StringComparison.OrdinalIgnoreCase)).ToList());
+		}
+
+		// Opens the folder in Explorer with the files selected (Windows' own call; "explorer /select" takes only one).
+		internal static void ShowInExplorer(IEnumerable<string> files)
+		{
+			var (folder, selected) = Selection(files);
+			if (folder == null) { OpenFolder(Path.GetDirectoryName(files?.FirstOrDefault() ?? "")); return; }
+			var pidls = new List<IntPtr>();
+			IntPtr folderPidl = IntPtr.Zero;
+			try
+			{
+				if (SHParseDisplayName(folder, IntPtr.Zero, out folderPidl, 0, out _) != 0) throw new InvalidOperationException("folder not parsed");
+				foreach (var file in selected)
+					if (SHParseDisplayName(Path.GetFullPath(file), IntPtr.Zero, out IntPtr pidl, 0, out _) == 0) pidls.Add(pidl);
+				int result = SHOpenFolderAndSelectItems(folderPidl, (uint)pidls.Count, pidls.ToArray(), 0);
+				if (result != 0) throw new InvalidOperationException("SHOpenFolderAndSelectItems: 0x" + result.ToString("X8"));
+			}
+			catch (Exception ex)
+			{
+				Logger.Warn(ex, "Couldn't select the files in Explorer; opening it with the first one selected");
+				try { Process.Start("explorer.exe", $"/select,\"{selected[0]}\""); }
+				catch (Exception ex2) { Logger.Warn(ex2, "Couldn't open Explorer"); }
+			}
+			finally
+			{
+				foreach (var pidl in pidls) Marshal.FreeCoTaskMem(pidl);
+				if (folderPidl != IntPtr.Zero) Marshal.FreeCoTaskMem(folderPidl);
+			}
+		}
+
+		[DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+		private static extern int SHParseDisplayName(string name, IntPtr bindingContext, out IntPtr pidl, uint sfgaoIn, out uint sfgaoOut);
+
+		[DllImport("shell32.dll")]
+		private static extern int SHOpenFolderAndSelectItems(IntPtr folder, uint count, [MarshalAs(UnmanagedType.LPArray)] IntPtr[] items, uint flags);
 
 		[StructLayout(LayoutKind.Sequential)]
 		private struct FLASHWINFO

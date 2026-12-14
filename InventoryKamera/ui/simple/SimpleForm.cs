@@ -27,7 +27,7 @@ namespace InventoryKamera
 		internal readonly ProgressBar Progress = new ProgressBar();
 		internal readonly LinkLabel Errors = new LinkLabel();
 		internal readonly LinkLabel WeaponsLine = new LinkLabel(), ArtifactsLine = new LinkLabel(), CharactersLine = new LinkLabel(), UseStandard = new LinkLabel();
-		internal readonly CheckBox ObtainDates = new ZoomCheckBox();
+		internal readonly CheckBox ObtainDates = new ZoomCheckBox(), Currency = new ZoomCheckBox();
 		private FlowLayoutPanel whatFlow;
 		private readonly ToolTip tips = new ToolTip();
 		private bool listening;
@@ -40,7 +40,7 @@ namespace InventoryKamera
 			Font = new Font("Segoe UI", 9F);
 			FormBorderStyle = FormBorderStyle.FixedSingle;
 			MaximizeBox = false;
-			ClientSize = new Size(344, 556);
+			ClientSize = new Size(344, 556);   // 1.9.0: the currency row's 21 px came out of the gaps below, so 175 % still fits 1080p
 			Text = $"Inventory Kamera V{LookContext.VersionText}";
 			Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
@@ -48,26 +48,26 @@ namespace InventoryKamera
 
 			BuildWhatToScan();
 
-			var game = Group("Your game", 236, 104);
-			game.Controls.Add(new ThemedLabel { Text = "Traveler's name", AutoSize = true, Location = new Point(10, 25) });
-			TravelerName.SetBounds(112, 22, 196, 23);
+			var game = Group("Your game", 255, 99);
+			game.Controls.Add(new ThemedLabel { Text = "Traveler's name", AutoSize = true, Location = new Point(10, 23) });
+			TravelerName.SetBounds(112, 20, 196, 23);
 			TravelerName.DataBindings.Add(new Binding("Text", Properties.Settings.Default, "TravelerName", true, DataSourceUpdateMode.OnPropertyChanged));
 			TravelerName.TextChanged += (s, e) => CheckTravelerName();
 			game.Controls.Add(TravelerName);
 			TravelerHint.Attach(TravelerName);
-			game.Controls.Add(new ThemedLabel { Text = "Empty: read it from the game", AutoSize = true, ForeColor = SystemColors.GrayText, Location = new Point(110, 47) });
-			game.Controls.Add(new ThemedLabel { Text = "Save exports to", AutoSize = true, Location = new Point(10, 74) });
-			OutputPath.SetBounds(112, 71, 120, 23);
+			game.Controls.Add(new ThemedLabel { Text = "Empty: read it from the game", AutoSize = true, ForeColor = SystemColors.GrayText, Location = new Point(110, 45) });
+			game.Controls.Add(new ThemedLabel { Text = "Save exports to", AutoSize = true, Location = new Point(10, 72) });
+			OutputPath.SetBounds(112, 69, 120, 23);
 			OutputPath.DataBindings.Add(new Binding("Text", Properties.Settings.Default, "OutputPath", true, DataSourceUpdateMode.OnPropertyChanged));
 			game.Controls.Add(OutputPath);
 			browse.Text = "Browse…";
-			browse.SetBounds(236, 70, 72, 25);
+			browse.SetBounds(236, 68, 72, 25);
 			browse.Click += (s, e) => { var folder = ScanWindows.PickFolder(OutputPath.Text); if (folder != null) OutputPath.Text = folder; };
 			game.Controls.Add(browse);
 
 			scan.Text = "Scan Genshin";
 			scan.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-			scan.SetBounds(Edge, 350, Inner, 40);
+			scan.SetBounds(Edge, 362, Inner, 40);
 			scan.FlatStyle = FlatStyle.Flat;   // a plain button can't be colored; flat can (mockup: Windows accent blue)
 			scan.FlatAppearance.BorderSize = 0;
 			scan.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 117, 197);
@@ -76,9 +76,9 @@ namespace InventoryKamera
 			StyleScanButton();
 			scan.Click += Scan_Click;
 			Controls.Add(scan);
-			Controls.Add(new ThemedLabel { Text = "Press Enter in the game to stop a scan", ForeColor = SystemColors.GrayText, TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(Edge, 392, Inner, 18) });
+			Controls.Add(new ThemedLabel { Text = "Press Enter in the game to stop a scan", ForeColor = SystemColors.GrayText, TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(Edge, 404, Inner, 18) });
 
-			Status.SetBounds(Edge, 416, Inner, 20);
+			Status.SetBounds(Edge, 426, Inner, 20);
 			Status.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
 			Status.LinkColor = Status.ActiveLinkColor = Status.VisitedLinkColor = UpdatesForm.Blue;
 			Status.LinkClicked += (s, e) => UpdatesForm.ShowFor(this);
@@ -86,26 +86,26 @@ namespace InventoryKamera
 			GameData.TextAlign = ContentAlignment.MiddleLeft;
 			Controls.Add(GameData);
 			GameData.Beside(Status, atRowEnd: true);   // right of "Ready" (1.7.1)
-			Progress.SetBounds(Edge, 438, Inner, 14);
+			Progress.SetBounds(Edge, 448, Inner, 14);
 			Progress.Visible = false;
 			Controls.Add(Progress);
-			Counts.SetBounds(Edge, 454, Inner, 18);
+			Counts.SetBounds(Edge, 463, Inner, 16);
 			Counts.ForeColor = SystemColors.GrayText;
 			Counts.Visible = false;
 			Controls.Add(Counts);
-			Errors.SetBounds(Edge, 474, Inner, 18);
+			Errors.SetBounds(Edge, 480, Inner, 16);
 			Errors.LinkColor = Errors.ActiveLinkColor = Errors.VisitedLinkColor = UserInterface.ErrorColor;
 			Errors.Visible = false;
 			Errors.LinkClicked += (s, e) => OpenLog();
 			Controls.Add(Errors);
 
-			Controls.Add(new ThemedLabel { Text = Looks.MoreOptionsText, ForeColor = SystemColors.GrayText, Bounds = new Rectangle(Edge, 496, Inner, 18) });
+			Controls.Add(new ThemedLabel { Text = Looks.MoreOptionsText, ForeColor = SystemColors.GrayText, Bounds = new Rectangle(Edge, 499, Inner, 18) });
 			openFolder.Text = "Open export folder";
-			openFolder.SetBounds(Edge, 518, 155, 28);
+			openFolder.SetBounds(Edge, 520, 155, 28);
 			openFolder.Click += (s, e) => ScanWindows.OpenFolder(OutputPath.Text);
 			Controls.Add(openFolder);
 			OpenOptimizer.Text = "Open Genshin Optimizer";
-			OpenOptimizer.SetBounds(Edge + Inner - 160, 518, 160, 28);
+			OpenOptimizer.SetBounds(Edge + Inner - 160, 520, 160, 28);
 			OpenOptimizer.Enabled = ScanSession.Data?.HasData == true;
 			tips.SetToolTip(OpenOptimizer, TipText.OpenOptimizer);
 			OpenOptimizer.Click += (s, e) => ScanWindows.OpenOptimizer(new GOOD(ScanSession.Data, ScanSettings.LastScan));
@@ -146,8 +146,8 @@ namespace InventoryKamera
 
 		private void BuildWhatToScan()
 		{
-			var what = Group("What to scan", 32, 196);
-			var flow = whatFlow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Bounds = new Rectangle(4, 18, 312, 177) };   // 2 px slack: 1 px margins round up at 150%
+			var what = Group("What to scan", 32, 217);
+			var flow = whatFlow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Bounds = new Rectangle(4, 18, 312, 198) };   // 2 px slack: 1 px margins round up at 150%
 			what.Controls.Add(flow);
 			var lineFont = new Font("Segoe UI", 8.25F);
 			// 1.9.0 (mockup "star-175", A): the summary lines say "3★ and up". Segoe UI has no ★, so Windows drew it
@@ -162,7 +162,7 @@ namespace InventoryKamera
 				(Materials, "Materials", "ScanMaterials", null, AdvancedForm.Section.Weapons) })
 			{
 				box.Text = text;
-				box.AutoSize = false;   // fixed rows: five checkboxes, three lines and the obtain-dates box fit exactly
+				box.AutoSize = false;   // fixed rows: five checkboxes, three lines, the obtain-dates and currency boxes fit exactly
 				box.Size = new Size(box == Materials ? 150 : 296, 20);   // Materials shares its row with "Use standard settings"
 				box.Margin = new Padding(8, 1, 3, 0);
 				box.DataBindings.Add(new Binding("Checked", Properties.Settings.Default, setting, true, DataSourceUpdateMode.OnPropertyChanged));
@@ -189,6 +189,15 @@ namespace InventoryKamera
 					flow.Controls.Add(ObtainDates);
 				}
 			}
+
+			// 1.9.0 (mockup "currency-popup"): its own row under Materials, usable on its own like the dates box.
+			Currency.Text = CurrencyText.Label;
+			Currency.AutoSize = false;
+			Currency.Size = new Size(296, 20);
+			Currency.Margin = new Padding(8, 1, 3, 0);
+			Currency.DataBindings.Add(new Binding("Checked", Properties.Settings.Default, "CountCurrency", true, DataSourceUpdateMode.OnPropertyChanged));
+			tips.SetToolTip(Currency, CurrencyText.Tip);
+			flow.Controls.Add(Currency);
 
 			UseStandard.Text = "Use standard settings";
 			UseStandard.Font = lineFont;
@@ -236,8 +245,9 @@ namespace InventoryKamera
 			Line(ArtifactsLine, settings.ScanArtifacts, SimpleText.ArtifactsSummary((int)settings.MinimumArtifactRarity, (int)settings.MinimumArtifactLevel, (int)settings.SortByObtained));
 			Line(CharactersLine, settings.ScanCharacters, SimpleText.CharactersSummary((int)settings.NumOfCharToScan));
 			ObtainDates.Enabled = idle;
+			Currency.Enabled = idle;
 			UseStandard.Visible = !StandardSettings.IsStandard(settings);
-			// 1.8.0: on the Materials row (always the last), right-aligned, since the obtain-dates box took its row.
+			// 1.8.0: on the Materials row, right-aligned, since the obtain-dates box took its row (1.9.0: the currency row is under it).
 			whatFlow.PerformLayout();
 			UseStandard.Top = whatFlow.Top + Materials.Top + (Materials.Height - UseStandard.Height) / 2;
 			UseStandard.Enabled = idle;
@@ -388,6 +398,8 @@ namespace InventoryKamera
 
 		public void ScanEnded(string title, string message, MessageBoxIcon icon) =>
 			ScanWindows.ShowScanEnded(this, title, message, icon);
+
+		void IScanWindow.ScanCompleted(ScanReport report) => ScanWindows.ShowScanComplete(this, report);
 
 		public void ScanStopped(bool hasData)
 		{

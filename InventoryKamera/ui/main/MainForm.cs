@@ -58,6 +58,7 @@ namespace InventoryKamera
 
             AddZeroMeansAllHints();
             AddObtainDates();
+            AddCurrency();
             Properties.Settings.Default.PropertyChanged += SettingChanged;
             Disposed += (s, e) => Properties.Settings.Default.PropertyChanged -= SettingChanged;
             ShowSections();
@@ -191,6 +192,30 @@ namespace InventoryKamera
             ObtainDates.BringToFront();
         }
 
+        // 1.9.0 (mockup "currency-popup"): under Materials in the Scan Items list. The artifact-pages rows
+        // below it move down one row, into the empty space above "Log All Screenshots".
+        internal CheckBox Currency;
+
+        private void AddCurrency()
+        {
+            int row = Materials_CheckBox.Top - CharDevItems_CheckBox.Top;
+            Currency = new ZoomCheckBox
+            {
+                Text = CurrencyText.ClassicLabel,
+                AutoSize = true,
+                Location = new Point(Materials_CheckBox.Left, Materials_CheckBox.Top + row),
+                UseVisualStyleBackColor = true,
+            };
+            Currency.DataBindings.Add(new Binding("Checked", Properties.Settings.Default, "CountCurrency", true, DataSourceUpdateMode.OnPropertyChanged));
+            ZeroMeansAllTooltips.SetToolTip(Currency, CurrencyText.Tip);
+            foreach (Control below in new Control[] { SortByObtained, SortByObtainedControl, artifactPagesHint })
+                below.Top += row;
+            // The pages caption now shares its row with "File Location:", which started under its end: move it right.
+            FileLocation_Label.Left = Math.Max(FileLocation_Label.Left, SortByObtained.Right + 4);
+            Controls.Add(Currency);
+            Currency.BringToFront();
+        }
+
         private void AddZeroMeansAllHints()
         {
             label5.Text = "Characters to scan (0 = all)";
@@ -299,6 +324,8 @@ namespace InventoryKamera
         // Flashes the taskbar and shows the end-of-scan summary (shared with Simple: ScanWindows).
         public void ScanEnded(string title, string message, MessageBoxIcon icon) =>
             ScanWindows.ShowScanEnded(this, title, message, icon);
+
+        void IScanWindow.ScanCompleted(ScanReport report) => ScanWindows.ShowScanComplete(this, report);
 
         private void Github_Label_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {

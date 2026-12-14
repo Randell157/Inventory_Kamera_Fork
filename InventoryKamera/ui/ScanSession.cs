@@ -16,8 +16,11 @@ namespace InventoryKamera
 		// The window's control to marshal onto (the form itself).
 		Control Invoker { get; }
 
-		// Flash the taskbar and show the end-of-scan summary (OK only).
+		// Flash the taskbar and show the end-of-scan summary (OK only): a stopped or failed scan.
 		void ScanEnded(string title, string message, MessageBoxIcon icon);
+
+		// Flash the taskbar and show the scan-complete window (1.9.0).
+		void ScanCompleted(ScanReport report);
 
 		// The scan thread has finished, however it ended: re-enable what a scan disables.
 		void ScanStopped(bool hasData);
@@ -179,8 +182,20 @@ namespace InventoryKamera
 					UserInterface.SetProgramStatus("Finished");
 					// No "upload to Genshin Optimizer?" prompt after a scan. The
 					// "Open Genshin Optimizer" button still does it on request.
-					window.ScanEnded("Scan complete",
-						good.CompletionSummary(outputFile, UserInterface.ErrorCount, datesFile, Data.ObtainDates.Count, currencyFile, Data.Currency), MessageBoxIcon.Information);
+					Logger.Info("Scan complete:{0}{1}", Environment.NewLine,
+						good.CompletionSummary(outputFile, UserInterface.ErrorCount, datesFile, Data.ObtainDates.Count, currencyFile, Data.Currency));
+					var report = new ScanReport
+					{
+						Exported = good.ExportedLine(datesFile != null, Data.ObtainDates.Count, currencyFile != null, Data.Currency, pullsInLine: false),
+						Errors = UserInterface.ErrorCount,
+						Currency = currencyFile != null ? Data.Currency : null,
+						// 1.9.0: compared with the newest earlier export and currency file in the same folder.
+						Since = SinceLastScan.For(outputFile, writeGood ? good : null, SinceLastScan.Whole.Of(settings), currencyFile, Data.Currency),
+						// The headings' "this year" in the file names' own calendar (they're written in the current culture's).
+						Now = SinceLastScan.NameDate(outputFile, SinceLastScan.Good) ?? SinceLastScan.NameDate(currencyFile, SinceLastScan.Currency) ?? DateTime.Now,
+					};
+					foreach (var file in new[] { outputFile, datesFile, currencyFile }) if (file != null) report.Files.Add(file);
+					window.ScanCompleted(report);
 				}
 				catch (ThreadAbortException)
 				{
