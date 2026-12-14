@@ -90,7 +90,7 @@ Before starting the scanner, you can (optionally) edit the following options:
 
 - Select which categories (weapons, artifacts, characters, items) you want to scan. Until something is ticked, the Scan button reads "Nothing selected". In Advanced and Classic, the options of an unticked category are greyed out.
 - Configure minimum weapon and artifact rarity to be scanned.
-- Tick `Read obtain dates` (off by default) to read the date each character joined your party from the Character Archive. With Characters ticked, the dates go into the export as `"obtained"`; without, they're saved to their own `genshinData_obtained_<date>.json` file. It was measured on 16:9 screens.
+- Tick `Read obtain dates` (off by default) to read the date each character joined your party from the Character Archive. With Characters ticked, the dates go into the export as `"obtained"`; without, or when some characters weren't read, they're saved to their own `genshinData_obtained_<date>.json` file. It was measured on 16:9 screens.
 - "Delay per item" sets the scan speed. **Auto** (recommended) waits for each weapon and artifact card, and each character screen, to finish loading before reading it; it is usually both the fastest and the most reliable choice. The fixed speeds (Fastest 100 ms to Slowest 300 ms) also check the card; pick a slower one if menus or characters are misread. Hover over it to see every wait and the trade-offs. In the Classic look, you can switch the drop-down to a slider with Options → Scan Speed Control → Slider.
 - Constellations and talent levels are read straight from the lists on the character screen, at every speed; anything unclear is clicked and read the old way.
 - Set the folder the exports are saved to (`Save exports to` in Simple and Advanced, `File Location` in Classic).
@@ -254,6 +254,11 @@ Inventory Kamera only supports _**English**_ currently. This limitation is due t
 ## Changes since taiwenlee's 1.4.5
 
 Everything this project changed compared to [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera) 1.4.5, the version it started from. The version in brackets is the release that brought it. Exports are still GOOD format, and settings from 1.4.5 carry over. Each release's full notes are on the [releases page](https://github.com/Randell157/Inventory_Kamera_Fork/releases).
+
+### Not released yet
+- A scan uses the settings as they were when you pressed Scan. Boxes changed during a scan apply to the next one, instead of changing the rest of the scan and which files it writes.
+- Obtain dates are no longer lost when Characters is ticked but only some characters, or none, were read (for example with "Only the first 5 characters"). All the dates then also go to their own `genshinData_obtained_<date>.json` file, as when only Read obtain dates is ticked.
+- `Open Genshin Optimizer` after a scan sends the same data the scan wrote to its file, even if options were changed since.
 
 ### Look and feel
 - **Three looks** from a new `View` menu: Simple (the default for new installs), Advanced and Classic (the 1.4.5 window). Switching is instant and remembered. (1.7.0)

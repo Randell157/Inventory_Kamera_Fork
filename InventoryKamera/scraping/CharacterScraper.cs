@@ -17,7 +17,7 @@ namespace InventoryKamera
 
         public CharacterScraper()
 		{
-			NumOfCharToScan = Properties.Settings.Default.NumOfCharToScan;
+			NumOfCharToScan = ScanSettings.Current.NumOfCharToScan;
 		}
 
 		public void ScanCharacters(ref List<Character> Characters)
@@ -536,7 +536,7 @@ namespace InventoryKamera
 			int? listed = ReadConstellationFromList(character);
 			if (listed != null)
 			{
-				if (Properties.Settings.Default.LogScreenshots) SaveScreenshot(character, "constellation_list");
+				if (ScanSettings.Current.LogScreenshots) SaveScreenshot(character, "constellation_list");
 				Logger.Debug("{0}: constellation {1} read from the node list", character.NameGOOD, listed.Value);
 				UserInterface.SetCharacter_Constellation(listed.Value);
 				return listed.Value;   // no node was clicked, so no Esc: the menu is still there for Talents
@@ -570,7 +570,7 @@ namespace InventoryKamera
 				var pause = constellation == 0 ? 700 : 550;
 				ScreenSettle.Run("constellation node", ScreenSettle.Area.ConstellationDetail, Navigation.Click, pause, clickAgain: true);
 
-				if (Properties.Settings.Default.LogScreenshots)
+				if (ScanSettings.Current.LogScreenshots)
 				{
 					var screenshot = Navigation.CaptureWindow();
 					Directory.CreateDirectory($"./logging/characters/{character.NameGOOD}");

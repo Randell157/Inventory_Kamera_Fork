@@ -39,17 +39,32 @@ namespace InventoryKamera.Tests
 		[TestMethod]
 		public void DatesAloneGoToTheirOwnFileSortedByKey()
 		{
-			Assert.IsTrue(ObtainDatesFile.Needed(scanCharacters: false, readObtainDates: true, datesRead: 3));
-			Assert.IsFalse(ObtainDatesFile.Needed(true, true, 3), "with Characters the dates go into GOOD");
-			Assert.IsFalse(ObtainDatesFile.Needed(false, true, 0), "nothing read: no empty file");
-			Assert.IsFalse(ObtainDatesFile.Needed(false, false, 3), "box off");
+			Assert.IsTrue(ObtainDatesFile.Needed(scanCharacters: false, readObtainDates: true, datesRead: 3, datesNotExported: 3));
+			Assert.IsFalse(ObtainDatesFile.Needed(true, true, 3, 0), "with Characters, every date in GOOD: no extra file");
+			Assert.IsFalse(ObtainDatesFile.Needed(false, true, 0, 0), "nothing read: no empty file");
+			Assert.IsFalse(ObtainDatesFile.Needed(false, false, 3, 3), "box off");
+			// 1.9.0 step 2: Characters ticked but none (or only some) read used to drop the other dates.
+			Assert.IsTrue(ObtainDatesFile.Needed(true, true, 3, 3), "Characters ticked, none read: the dates get their own file");
+			Assert.IsTrue(ObtainDatesFile.Needed(true, true, 40, 35), "only the first 5 characters read: the other dates aren't lost");
+			Assert.IsFalse(ObtainDatesFile.Needed(true, true, 0, 0), "Characters ticked, nothing read at all: no empty file");
+
+			// Which dates the export can't carry, matched by GOOD key like ArchiveWalker.AddDates.
+			var datesRead = new Dictionary<string, DateTime> { ["Amber"] = new DateTime(2020, 9, 27), ["Lisa"] = new DateTime(2022, 5, 6), ["Traveler"] = new DateTime(2020, 9, 27) };
+			Assert.AreEqual(3, ObtainDatesFile.NotExported(datesRead, null), "no characters exported");
+			Assert.AreEqual(1, ObtainDatesFile.NotExported(datesRead, new[] { Made("Amber"), Made("Traveler", "Anemo") }), "Lisa not exported");
+			Assert.AreEqual(0, ObtainDatesFile.NotExported(datesRead, new[] { Made("Amber"), Made("Lisa"), Made("Traveler", "Anemo"), Made("Kaeya") }), "all carried; a character without a date doesn't count");
+			// A full scan: the Wanderer under its GOOD key, a mannequin read but never dated (the walk skips them).
+			datesRead["Wanderer"] = new DateTime(2023, 1, 18);
+			Assert.AreEqual(0, ObtainDatesFile.NotExported(datesRead, new[] { Made("Amber"), Made("Lisa"), Made("Traveler", "Anemo"), Made("Wanderer"), Made("Manequin1") }),
+				"a normal full scan writes no extra dates file");
 
 			Assert.IsTrue(ObtainDatesFile.Walks(scanCharacters: false, readObtainDates: true), "the walk runs without the character scan");
 			Assert.IsTrue(ObtainDatesFile.Walks(true, true));
 			Assert.IsFalse(ObtainDatesFile.Walks(true, false), "box off: no walk");
-			void Files(bool characters, int read, bool goodEmpty, bool dates, bool good, string when)
+			void Files(bool characters, int read, bool goodEmpty, bool dates, bool good, string when, int notExported = -1)
 			{
-				ObtainDatesFile.Files(characters, true, read, goodEmpty, out bool d, out bool g);
+				if (notExported < 0) notExported = characters ? 0 : read;
+				ObtainDatesFile.Files(characters, true, read, notExported, goodEmpty, out bool d, out bool g);
 				Assert.AreEqual(dates, d, when + ": dates file");
 				Assert.AreEqual(good, g, when + ": GOOD file");
 			}
@@ -57,6 +72,9 @@ namespace InventoryKamera.Tests
 			Files(false, 3, false, true, true, "dates with weapons: both files");
 			Files(true, 3, false, false, true, "with Characters: dates go into GOOD");
 			Files(false, 0, true, false, true, "nothing read: GOOD as before, no empty dates file");
+			Files(true, 3, true, true, false, "Characters ticked, none read, nothing else: only the dates file", notExported: 3);
+			Files(true, 3, false, true, true, "Characters ticked, none read, weapons read: both files", notExported: 3);
+			Files(true, 40, false, true, true, "only some characters read: GOOD with their dates, plus the dates file", notExported: 35);
 
 			string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "IK_obtained_" + Guid.NewGuid().ToString("N"));
 			try

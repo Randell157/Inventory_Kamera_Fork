@@ -348,7 +348,7 @@ namespace InventoryKamera
 			OpenOptimizer.SetBounds(Right_ + 132, 524, 156, 28);
 			OpenOptimizer.Enabled = ScanSession.Data?.HasData == true;
 			tips.SetToolTip(OpenOptimizer, TipText.OpenOptimizer);
-			OpenOptimizer.Click += (s, e) => ScanWindows.OpenOptimizer(new GOOD(ScanSession.Data));
+			OpenOptimizer.Click += (s, e) => ScanWindows.OpenOptimizer(new GOOD(ScanSession.Data, ScanSettings.LastScan));
 			Controls.Add(OpenOptimizer);
 		}
 

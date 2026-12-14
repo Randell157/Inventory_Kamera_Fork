@@ -91,8 +91,10 @@ namespace InventoryKamera
 
 			HotkeyManager.Current.AddOrReplace("Stop", Keys.Enter, Hotkey_Pressed);
 			Logger.Info("Hotkey registered");
-			var settings = Properties.Settings.Default;
 			var gameVersion = new DatabaseManager().LocalVersion.ToString(2);
+			// 1.9.0: the scan works from a copy taken now, so ticks changed during the scan apply to the next one.
+			// Released in the scan thread's finally (after Stop has shut the OCR workers down).
+			var settings = ScanSettings.Freeze();
 			var options =
 				$"\n\tGame Version Data:\t\t\t {gameVersion}\n" +
 				$"\tWeapons:\t\t\t\t {settings.ScanWeapons}\n" +
@@ -136,20 +138,21 @@ namespace InventoryKamera
 					Logger.Info("Resolution: {0}x{1}", Navigation.GetSize().Width, Navigation.GetSize().Height);
 
 					// Add navigation delay
-					Navigation.SetDelay(ScanSpeeds.Factor(Properties.Settings.Default.ScanSpeed));
-					Navigation.AutoItemWait = ScanSpeeds.IsAuto(Properties.Settings.Default.ScanSpeed);
+					Navigation.SetDelay(ScanSpeeds.Factor(settings.ScanSpeed));
+					Navigation.AutoItemWait = ScanSpeeds.IsAuto(settings.ScanSpeed);
 
 					// The Data object of json object
 					Data.GatherData();
 
 					// Covert to GOOD
-					GOOD good = new GOOD(Data);
+					GOOD good = new GOOD(Data, settings);
 					Logger.Info("Data converted to GOOD");
 
-					// Obtain dates read without the character scan go to a file of their own (1.8.0). An empty
-					// GOOD file isn't written next to it.
+					// Obtain dates read without the character scan go to a file of their own (1.8.0), and so do
+					// dates the export can't carry because their characters weren't read (1.9.0). An empty GOOD
+					// file isn't written next to it.
 					string datesFile = null;
-					ObtainDatesFile.Files(settings.ScanCharacters, settings.ReadObtainDates, Data.ObtainDates.Count, good.IsEmpty, out bool writeDates, out bool writeGood);
+					ObtainDatesFile.Files(settings.ScanCharacters, settings.ReadObtainDates, Data.ObtainDates.Count, ObtainDatesFile.NotExported(Data.ObtainDates, good.Characters), good.IsEmpty, out bool writeDates, out bool writeGood);
 					if (writeDates)
 					{
 						datesFile = ObtainDatesFile.Write(outputPath, Data.ObtainDates, DateTime.Now);
@@ -192,6 +195,7 @@ namespace InventoryKamera
 				finally
 				{
 					Navigation.Reset();
+					ScanSettings.Release();
 					// Need to invoke method from the UI's handle, not the worker thread
 					window.Invoker.BeginInvoke((MethodInvoker)RemoveHotkey);
 					Logger.Info("Hotkey removed");

@@ -18,8 +18,8 @@ namespace InventoryKamera
 		public ArtifactScraper() 
 		{
 			inventoryPage = InventoryPage.Artifacts;
-            SortByLevel = Properties.Settings.Default.MinimumArtifactLevel > 0;
-            SortByObtained = Properties.Settings.Default.SortByObtained;
+            SortByLevel = ScanSettings.Current.MinimumArtifactLevel > 0;
+            SortByObtained = ScanSettings.Current.SortByObtained;
         }
 
         public void ScanArtifacts(int count = 0)
@@ -238,8 +238,8 @@ namespace InventoryKamera
                 card
 			};
 
-            bool belowRarity = GetRarity(name) < Properties.Settings.Default.MinimumArtifactRarity;
-            bool belowLevel = ScanArtifactLevel(level) < Properties.Settings.Default.MinimumArtifactLevel;
+            bool belowRarity = GetRarity(name) < ScanSettings.Current.MinimumArtifactRarity;
+            bool belowLevel = ScanArtifactLevel(level) < ScanSettings.Current.MinimumArtifactLevel;
             StopScanning = (SortByLevel && belowLevel) || (!SortByLevel && belowRarity);
 
 			if (StopScanning || belowRarity || belowLevel)

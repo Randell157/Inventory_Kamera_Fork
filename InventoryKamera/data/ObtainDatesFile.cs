@@ -33,15 +33,24 @@ namespace InventoryKamera
 		// The walk runs whenever the box is on, with or without the character scan (the user's request).
 		internal static bool Walks(bool scanCharacters, bool readObtainDates) => readObtainDates;
 
-		// Whether this scan's dates need their own file: read, and no character scan to carry them.
-		internal static bool Needed(bool scanCharacters, bool readObtainDates, int datesRead) =>
-			readObtainDates && !scanCharacters && datesRead > 0;
+		// Whether this scan's dates need their own file: read, and some of them not carried by the export. Before
+		// 1.9.0 only a scan without Characters wrote it; now also one whose character scan read no characters or
+		// only some (e.g. "only the first 5"), which used to lose the other dates. The file then holds every date.
+		internal static bool Needed(bool scanCharacters, bool readObtainDates, int datesRead, int datesNotExported) =>
+			readObtainDates && datesRead > 0 && (!scanCharacters || datesNotExported > 0);
+
+		// Dates whose character isn't in the export (matched the way ArchiveWalker.AddDates matches them).
+		internal static int NotExported(IDictionary<string, DateTime> dates, IEnumerable<Character> exported)
+		{
+			var keys = new HashSet<string>((exported ?? Enumerable.Empty<Character>()).Select(c => c.LocationGOOD).Where(k => k != null));
+			return (dates ?? new Dictionary<string, DateTime>()).Keys.Count(k => !keys.Contains(k));
+		}
 
 		// Which files the end of a scan writes. The GOOD file is left out only when the dates file is
 		// written and GOOD would be empty (obtain dates alone).
-		internal static void Files(bool scanCharacters, bool readObtainDates, int datesRead, bool goodEmpty, out bool dates, out bool good)
+		internal static void Files(bool scanCharacters, bool readObtainDates, int datesRead, int datesNotExported, bool goodEmpty, out bool dates, out bool good)
 		{
-			dates = Needed(scanCharacters, readObtainDates, datesRead);
+			dates = Needed(scanCharacters, readObtainDates, datesRead, datesNotExported);
 			good = !(dates && goodEmpty);
 		}
 	}

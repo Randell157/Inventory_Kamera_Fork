@@ -17,8 +17,8 @@ namespace InventoryKamera
 		public WeaponScraper()
         {
             inventoryPage = InventoryPage.Weapons;
-            SortByLevel = Properties.Settings.Default.MinimumWeaponLevel > 1;
-            KeepHeldWeapons = Properties.Settings.Default.ScanCharacters && Properties.Settings.Default.EquipWeapons;
+            SortByLevel = ScanSettings.Current.MinimumWeaponLevel > 1;
+            KeepHeldWeapons = ScanSettings.Current.ScanCharacters && ScanSettings.Current.EquipWeapons;
         }
 
         // 1.8.0: a character holding a weapon below the minimum rarity or level used to get a made-up starter
@@ -216,7 +216,7 @@ namespace InventoryKamera
 
             bool a = false;
 
-            bool belowRarity = GetQuality(name) < Properties.Settings.Default.MinimumWeaponRarity;
+            bool belowRarity = GetQuality(name) < ScanSettings.Current.MinimumWeaponRarity;
             bool equippedCard = KeepHeldWeapons && LooksEquipped(equipped);
             if (belowRarity && KeepHeldWeapons && !equippedCard)
             {
@@ -224,7 +224,7 @@ namespace InventoryKamera
                 weaponImages.ForEach(i => i.Dispose());
                 return;
             }
-            bool belowLevel = ScanLevel(level, ref a) < Properties.Settings.Default.MinimumWeaponLevel;
+            bool belowLevel = ScanLevel(level, ref a) < ScanSettings.Current.MinimumWeaponLevel;
             bool held = (belowRarity || belowLevel) && equippedCard;
 
             // Only ever set StopScanning here, never clear it: an OCR worker sets it on the first enhancement ore.

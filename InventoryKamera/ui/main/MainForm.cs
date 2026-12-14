@@ -492,7 +492,7 @@ namespace InventoryKamera
 
         private void Export_Button_Click(object sender, EventArgs e)
         {
-            ScanWindows.OpenOptimizer(new GOOD(ScanSession.Data));
+            ScanWindows.OpenOptimizer(new GOOD(ScanSession.Data, ScanSettings.LastScan));
         }
 
         private void MainForm_Activate()

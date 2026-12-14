@@ -172,7 +172,7 @@ namespace InventoryKamera
                 // Remove any non-numeric and '/' characters
                 text = Regex.Replace(text, @"[^0-9/]", string.Empty);
 
-                if (string.IsNullOrWhiteSpace(text) || Properties.Settings.Default.LogScreenshots)
+                if (string.IsNullOrWhiteSpace(text) || ScanSettings.Current.LogScreenshots)
                 {
                     SaveInventoryBitmap(countBitmap, "ItemCount.png");
                     SaveInventoryBitmap(Navigation.CaptureWindow(), $"InventoryWindow_{Navigation.GetWidth()}x{Navigation.GetHeight()}.png");
@@ -461,7 +461,7 @@ namespace InventoryKamera
                     }
                     while (itemCount != itemPerPage && weight < 1 && counter < 25);
 
-                    if (Properties.Settings.Default.LogScreenshots)
+                    if (ScanSettings.Current.LogScreenshots)
                     {
                         SaveInventoryBitmap(screenshot, $"{inventoryPage}Inventory.png");
                         using (Graphics g = Graphics.FromImage(screenshot))

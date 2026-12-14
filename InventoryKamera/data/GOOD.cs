@@ -41,8 +41,13 @@ namespace InventoryKamera
             Source = "NOT FILLED";
         }
 
-        public GOOD(InventoryKamera genshinData) : this()
+        public GOOD(InventoryKamera genshinData) : this(genshinData, null) { }
+
+        // 1.9.0: settings = the scan's own copy (ScanSettings.LastScan), so Open Genshin Optimizer after a scan
+        // builds the same export the scan wrote even if boxes changed since. Null = the current settings.
+        internal GOOD(InventoryKamera genshinData, ScanSettings settings) : this()
         {
+            settings = settings ?? ScanSettings.Current;
             // Get rid of VS warning since we are converting this class to JSON
             Format = "GOOD";
             Version = 3;
@@ -54,7 +59,7 @@ namespace InventoryKamera
             {
                 Characters = new List<Character>(genshinData.Characters);
 
-                if (!Properties.Settings.Default.EquipWeapons)
+                if (!settings.EquipWeapons)
                 {
                     foreach (Character character in Characters) character.Weapon = null;
                 }
@@ -67,7 +72,7 @@ namespace InventoryKamera
             {
                 Weapons = new List<Weapon>(genshinData.Inventory.Weapons);
 
-                if (!Properties.Settings.Default.EquipWeapons)
+                if (!settings.EquipWeapons)
                 {
                     foreach (Weapon weapon in Weapons) weapon.EquippedCharacter = "";
                 }
@@ -78,7 +83,7 @@ namespace InventoryKamera
             {
                 Artifacts = new List<Artifact>(genshinData.Inventory.Artifacts);
 
-                if (!Properties.Settings.Default.EquipArtifacts)
+                if (!settings.EquipArtifacts)
                 {
                     foreach (Artifact artifact in Artifacts) artifact.EquippedCharacter = "";
                 }

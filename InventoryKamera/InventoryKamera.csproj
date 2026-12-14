@@ -73,6 +73,7 @@
     <Compile Include="scraping\CharacterScraper.cs" />
     <Compile Include="data\GOOD.cs" />
     <Compile Include="data\ObtainDatesFile.cs" />
+    <Compile Include="data\ScanSettings.cs" />
     <Compile Include="ui\ExecutablesForm.cs">
       <SubType>Form</SubType>
     </Compile>

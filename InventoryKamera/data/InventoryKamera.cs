@@ -59,7 +59,7 @@ namespace InventoryKamera
 
 			b_threadCancel = false;
 
-			NumWorkers = ScanSpeeds.Workers(Properties.Settings.Default.ScanSpeed);
+			NumWorkers = ScanSpeeds.Workers(ScanSettings.Current.ScanSpeed);
 			Logger.Info("Kamera initialized");
 		}
 
@@ -170,17 +170,17 @@ namespace InventoryKamera
 				UserInterface.AddError("Couldn't find the Paimon menu at the start of the scan, so the Traveler's name and the scans may be off. Start the scan on the Paimon menu.");
 
 			// Assign Traveler's custom name
-			GenshinProcesor.AssignTravelerName(Properties.Settings.Default.TravelerName);
+			GenshinProcesor.AssignTravelerName(ScanSettings.Current.TravelerName);
 
             // Assign Wanderer's custom name
-            GenshinProcesor.UpdateCharacterName("wanderer", CustomNames.OrDefault("WandererName", Properties.Settings.Default.WandererName));
+            GenshinProcesor.UpdateCharacterName("wanderer", CustomNames.OrDefault("WandererName", ScanSettings.Current.WandererName));
 
 			// Mannequins are skipped by the character scan, but their custom names still need
 			// matching. GenshinProcesor.ReloadData adds their entries, so these can't fail.
-			GenshinProcesor.UpdateCharacterName("manequin1", CustomNames.OrDefault("Manequin1Name", Properties.Settings.Default.Manequin1Name));
-			GenshinProcesor.UpdateCharacterName("manequin2", CustomNames.OrDefault("Manequin2Name", Properties.Settings.Default.Manequin2Name));
+			GenshinProcesor.UpdateCharacterName("manequin1", CustomNames.OrDefault("Manequin1Name", ScanSettings.Current.Manequin1Name));
+			GenshinProcesor.UpdateCharacterName("manequin2", CustomNames.OrDefault("Manequin2Name", ScanSettings.Current.Manequin2Name));
 
-            if (Properties.Settings.Default.ScanWeapons)
+            if (ScanSettings.Current.ScanWeapons)
 			{
 				Logger.Info("Scanning weapons...");
 				// Get Weapons
@@ -200,7 +200,7 @@ namespace InventoryKamera
 				Logger.Info("Done scanning weapons");
 			}
 
-			if (Properties.Settings.Default.ScanArtifacts)
+			if (ScanSettings.Current.ScanArtifacts)
 			{
 				Logger.Info("Scanning artifacts...");
 
@@ -223,7 +223,7 @@ namespace InventoryKamera
 
 			workerQueue.Enqueue(new OCRImageCollection(null, "END", 0));
 
-			if (Properties.Settings.Default.ScanCharacters)
+			if (ScanSettings.Current.ScanCharacters)
 			{
 				Logger.Info("Scanning characters...");
 				Logger.Info("Switching to party slot 1 (slot 1 key: {0})", Navigation.slotOneKey);
@@ -249,7 +249,7 @@ namespace InventoryKamera
 
 			// After the workers: they share the OCR engines with the date reader. Runs without the character
 			// scan too; then ScanSession writes the dates to a file of their own.
-			if (ObtainDatesFile.Walks(Properties.Settings.Default.ScanCharacters, Properties.Settings.Default.ReadObtainDates))
+			if (ObtainDatesFile.Walks(ScanSettings.Current.ScanCharacters, ScanSettings.Current.ReadObtainDates))
 			{
 				Logger.Info("Reading obtain dates...");
 				UserInterface.SetProgramStatus("Reading obtain dates…");
@@ -258,7 +258,7 @@ namespace InventoryKamera
 					ObtainDates = ArchiveWalker.Walk(ArchiveWalker.Live(), DateTime.Today).Dates;
 					// Shown in the popup's error count: with Characters off this is the whole scan.
 					if (ObtainDates.Count == 0) UserInterface.AddError("No obtain dates were read: the Character Archive didn't open or showed no dates. See the log.");
-					if (Properties.Settings.Default.ScanCharacters) ArchiveWalker.AddDates(Characters, ObtainDates);
+					if (ScanSettings.Current.ScanCharacters) ArchiveWalker.AddDates(Characters, ObtainDates);
 				}
 				catch (ThreadAbortException) { }
 				catch (Exception ex)
@@ -269,17 +269,17 @@ namespace InventoryKamera
 				Logger.Info("Done reading obtain dates");
 			}
 
-			if (Properties.Settings.Default.ScanCharacters)
+			if (ScanSettings.Current.ScanCharacters)
 			{
 				// Assign Artifacts to Characters
-				if (Properties.Settings.Default.ScanArtifacts)
+				if (ScanSettings.Current.ScanArtifacts)
 					AssignArtifacts();
-				if (Properties.Settings.Default.ScanWeapons)
+				if (ScanSettings.Current.ScanWeapons)
 					AssignWeapons();
 			}
 
 			// Scan Character Development Items
-			if (Properties.Settings.Default.ScanCharDevItems)
+			if (ScanSettings.Current.ScanCharDevItems)
 			{
 				Logger.Info("Scanning character development materials...");
 				// Get Materials
@@ -301,7 +301,7 @@ namespace InventoryKamera
 			}
 
 			// Scan Materials
-			if (Properties.Settings.Default.ScanMaterials)
+			if (ScanSettings.Current.ScanMaterials)
 			{
 				Logger.Info("Scanning materials...");
 				// Get Materials
@@ -374,7 +374,7 @@ namespace InventoryKamera
 
 							string weaponPath = $"./logging/weapons/weapon{weapon.Id}/";
 
-							if (Properties.Settings.Default.LogScreenshots) Directory.CreateDirectory(weaponPath);
+							if (ScanSettings.Current.LogScreenshots) Directory.CreateDirectory(weaponPath);
 
 							if (weapon.IsValid())
 							{
@@ -402,7 +402,7 @@ namespace InventoryKamera
 								}
 							}
 
-                            if (!weapon.IsValid() || Properties.Settings.Default.LogScreenshots)
+                            if (!weapon.IsValid() || ScanSettings.Current.LogScreenshots)
                             {
                                 Directory.CreateDirectory(weaponPath + "name");
                                 imageCollection.Bitmaps[0].Save(weaponPath + "name/name.png");
@@ -438,7 +438,7 @@ namespace InventoryKamera
 
 							string artifactPath = $"./logging/artifacts/artifact{artifact.Id}/";
 
-                            if (Properties.Settings.Default.LogScreenshots) Directory.CreateDirectory(artifactPath);
+                            if (ScanSettings.Current.LogScreenshots) Directory.CreateDirectory(artifactPath);
 
 							if (artifact.IsValid())
 							{
@@ -468,7 +468,7 @@ namespace InventoryKamera
 								}
 							}
 
-                            if (!artifact.IsValid() || Properties.Settings.Default.LogScreenshots)
+                            if (!artifact.IsValid() || ScanSettings.Current.LogScreenshots)
                             {
                                 Directory.CreateDirectory(artifactPath + "name");
                                 imageCollection.Bitmaps[0].Save(artifactPath + "name/name.png");
