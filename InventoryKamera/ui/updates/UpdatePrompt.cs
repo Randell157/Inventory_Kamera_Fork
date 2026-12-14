@@ -103,7 +103,10 @@ namespace InventoryKamera
 
 			void Add(string text, Font font, Color color, int before, int indent = 0)
 			{
-				var label = new ThemedLabel { Text = text, Font = font, ForeColor = color, AutoSize = true, UseMnemonic = false };
+				var label = new ThemedLabel { Text = text, ForeColor = color, AutoSize = true, UseMnemonic = false };
+				// Only a font of its own is set: one equal to the window's must inherit it, or a zoom (which scales the
+				// window's font and the fonts that differ from it) would leave the label at 100 % (found in 1.9.0).
+				if (!font.Equals(Font)) label.Font = font;
 				Controls.Add(label);
 				lines.Add((label, before, indent));
 			}

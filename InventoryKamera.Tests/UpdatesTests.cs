@@ -539,6 +539,10 @@ namespace InventoryKamera.Tests
 						var labels = prompt.Controls.OfType<Label>().ToList();
 						for (int i = 1; i < labels.Count; i++)
 							Assert.IsTrue(labels[i - 1].Bottom <= labels[i].Top, $"{where}: \"{labels[i - 1].Text}\" overlaps the next line");
+						// Found in 1.9.0: body text given the window's font explicitly stayed at 100 % when zoomed.
+						foreach (var label in labels)
+							Assert.IsTrue(label.Font.Size >= 9f * step / 100 - 0.05f, $"{where}: \"{label.Text}\" text zoomed ({label.Font.Size} pt)");
+						Assert.IsTrue(labels.Any(l => Math.Abs(l.Font.Size - 9f * step / 100) < 0.05f), where + ": body text at the window's zoomed size");
 					}
 		}
 	}
