@@ -1,0 +1,210 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.Drawing;
+using NLog;
+using NLog.Config;
+using NLog.Targets;
+using System.IO;
+using System.Linq;
+
+namespace InventoryKamera.Tests
+{
+	// 1.9.0 step 4: Primogems, Fates, Starglitter and Stardust from the Wish screen (F3).
+	[TestClass]
+	public sealed class WishReaderTests
+	{
+		[TestMethod]
+		public void CountsAreDigitsOnly()
+		{
+			Assert.IsTrue(WishReader.TryParseCount("19789", out int n, out _));
+			Assert.AreEqual(19789, n);
+			Assert.IsTrue(WishReader.TryParseCount(" 25 \n", out n, out _));
+			Assert.AreEqual(25, n);
+			Assert.IsTrue(WishReader.TryParseCount("0", out n, out _), "an empty wallet is 0");
+			Assert.AreEqual(0, n);
+			Assert.IsTrue(WishReader.TryParseCount("1 19", out n, out _), "a space read inside a number");
+			Assert.AreEqual(119, n);
+
+			Assert.IsFalse(WishReader.TryParseCount("", out _, out string problem));
+			StringAssert.Contains(problem, "nothing");
+			Assert.IsFalse(WishReader.TryParseCount(null, out _, out _));
+			Assert.IsFalse(WishReader.TryParseCount("19,789", out _, out problem), "the game shows no separators");
+			StringAssert.Contains(problem, "digits");
+			Assert.IsFalse(WishReader.TryParseCount("l9789", out _, out _), "a letter for a digit");
+			Assert.IsFalse(WishReader.TryParseCount("+25", out _, out _));
+			Assert.IsFalse(WishReader.TryParseCount("025", out _, out problem), "a stray 0 in front");
+			StringAssert.Contains(problem, "zero");
+			Assert.IsFalse(WishReader.TryParseCount("12345678", out _, out _), "more digits than any wallet");
+			Assert.IsFalse(WishReader.TryParseCount("123456", WishReader.OtherDigits, out _, out problem), "Fates never reach 6 digits");
+			StringAssert.Contains(problem, "digits");
+			Assert.IsFalse(WishReader.TryParseCount("\u0661\u0662", out _, out _), "other scripts' digits aren't read as numbers");
+			Assert.IsFalse(WishReader.TryParseCount(WishReader.CutOff, out _, out problem));
+			StringAssert.Contains(problem, "cut off");
+			Assert.IsFalse(WishReader.TryParseCount("19789" + WishReader.Disagree + "1978g", out _, out problem));
+			StringAssert.Contains(problem, "disagree");
+		}
+
+		// A number that runs past its area would be read short ("2580" as "258"), so it isn't read.
+		[TestMethod]
+		public void TextAtTheRightEdgeCountsAsCutOff()
+		{
+			using (var mask = new Bitmap(40, 20))
+			{
+				using (var g = Graphics.FromImage(mask)) g.Clear(Color.White);
+				int margin = WishReader.EdgeMargin(1080);
+				Assert.IsTrue(margin > 3, "wider than the gap between two digits at 1080p");
+				Assert.AreEqual(2 * margin, WishReader.EdgeMargin(2160), "scales with the screen");
+				mask.SetPixel(20, 10, Color.Black);
+				Assert.IsFalse(WishReader.TouchesRightEdge(mask, margin));
+				mask.SetPixel(40 - margin, 10, Color.Black);   // a cut that left a digit-gap's worth of white
+				Assert.IsTrue(WishReader.TouchesRightEdge(mask, margin));
+				Assert.AreEqual(WishReader.CutOff, WishReader.ReadNumber(mask, margin), "no OCR for a cut-off number");
+			}
+		}
+
+		[TestMethod]
+		public void LookAlikeLettersInTheFreeReadStillAgree()
+		{
+			Assert.IsTrue(WishReader.SameReading("19789", "19789"));
+			Assert.IsTrue(WishReader.SameReading("1050", "lO5O"), "1 as l, 0 as O");
+			Assert.IsTrue(WishReader.SameReading("158", "ISB"));
+			Assert.IsFalse(WishReader.SameReading("4", "+"), "the + button read as a digit");
+			Assert.IsFalse(WishReader.SameReading("19789", "1978"), "a digit lost");
+			Assert.IsFalse(WishReader.SameReading("25", "26"));
+			Assert.IsFalse(WishReader.SameReading("1", "g"));
+		}
+
+		[TestMethod]
+		public void OtherScreenShapesAreNotRead()
+		{
+			Assert.IsTrue(WishReader.IsSixteenByNine(new Size(1920, 1080)));
+			Assert.IsTrue(WishReader.IsSixteenByNine(new Size(2560, 1440)));
+			Assert.IsTrue(WishReader.IsSixteenByNine(new Size(1366, 768)));
+			Assert.IsFalse(WishReader.IsSixteenByNine(new Size(1920, 1200)), "16:10");
+			Assert.IsFalse(WishReader.IsSixteenByNine(new Size(3440, 1440)), "21:9");
+			using (var screen = new Bitmap(1920, 1200))
+			{
+				var c = WishReader.Read(screen);   // returns before any OCR
+				Assert.AreEqual(WishReader.Banner.Unknown, c.Banner);
+				Assert.IsNull(c.Primogems);
+				Assert.IsNull(c.Fates);
+				Assert.IsNull(c.Starglitter);
+				Assert.IsNull(c.Stardust);
+			}
+		}
+
+		[TestMethod]
+		public void BannerLabelsAreTold()
+		{
+			Assert.AreEqual(WishReader.Banner.Standard, WishReader.ParseBanner("Standard Wi"));
+			Assert.AreEqual(WishReader.Banner.Standard, WishReader.ParseBanner("Standard Wish"));
+			Assert.AreEqual(WishReader.Banner.Event, WishReader.ParseBanner("Character Event"));
+			Assert.AreEqual(WishReader.Banner.Event, WishReader.ParseBanner("Weapon Event W"));
+			Assert.AreEqual(WishReader.Banner.Event, WishReader.ParseBanner("Chronicled Wish"));
+			Assert.AreEqual(WishReader.Banner.Unknown, WishReader.ParseBanner(""));
+			Assert.AreEqual(WishReader.Banner.Unknown, WishReader.ParseBanner("Wish"), "a label that names no banner");
+		}
+
+		[TestMethod]
+		public void AreasScaleWithTheScreen()
+		{
+			Assert.AreEqual(Rectangle.FromLTRB(1464, 30, 1564, 66), WishReader.Scale(WishReader.PrimogemArea, new Size(1920, 1080)));
+			Assert.AreEqual(Rectangle.FromLTRB(2227, 40, 2317, 88), WishReader.Scale(WishReader.FateArea, new Size(2560, 1440)));
+		}
+
+		// Real Wish screens from 13 Dec (account data, so not in the repo).
+		private MemoryTarget log;
+
+		private void WithEngines(Action test)
+		{
+			var folder = Environment.GetEnvironmentVariable("IK_TEST_IMAGES");
+			if (string.IsNullOrWhiteSpace(folder)) Assert.Inconclusive("IK_TEST_IMAGES is not set; real screenshots skipped.");
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();   // also restores the logging set here
+			log = new MemoryTarget("wish") { Layout = "${level}|${message}" };
+			var configuration = new LoggingConfiguration();
+			configuration.AddRule(LogLevel.Debug, LogLevel.Fatal, log);
+			LogManager.Configuration = configuration;
+			try { test(); }
+			finally { isolation.RestoreGlobalsAndRemoveOwnSandbox(); }
+		}
+
+		private static Bitmap Screen(string file)
+		{
+			var path = Path.Combine(Environment.GetEnvironmentVariable("IK_TEST_IMAGES"), file);
+			if (!File.Exists(path)) Assert.Inconclusive($"{path} is missing.");
+			return new Bitmap(path);
+		}
+
+		[TestMethod]
+		public void RealEventBannerIsRead() => WithEngines(() =>
+		{
+			using (var screen = Screen("wish-event-banner-zibai-1920x1080.jpg"))
+			{
+				var c = WishReader.Read(screen);
+				Assert.AreEqual(WishReader.Banner.Event, c.Banner, c.LabelText);
+				Assert.AreEqual(19789, c.Primogems, c.PrimogemText);
+				Assert.AreEqual(25, c.Fates, c.FateText);
+				Assert.AreEqual(42, c.Starglitter, c.BottomText);
+				Assert.AreEqual(50, c.Stardust, c.BottomText);
+				Assert.IsFalse(log.Logs.Any(l => l.StartsWith("Warn|")), string.Join("\n", log.Logs));
+			}
+		});
+
+		[TestMethod]
+		public void RealStandardBannerIsRead() => WithEngines(() =>
+		{
+			using (var screen = Screen("wish-standard-banner-1920x1080.jpg"))
+			{
+				var c = WishReader.Read(screen);
+				Assert.AreEqual(WishReader.Banner.Standard, c.Banner, c.LabelText);
+				Assert.AreEqual(19789, c.Primogems, c.PrimogemText);
+				Assert.AreEqual(119, c.Fates, c.FateText);
+				Assert.AreEqual(42, c.Starglitter, c.BottomText);
+				Assert.AreEqual(50, c.Stardust, c.BottomText);
+			}
+		});
+
+		// A number the reader can't see (here painted over with the pill's own colour) is left out, not guessed.
+		[TestMethod]
+		public void BlankNumbersAreNotUsed() => WithEngines(() =>
+		{
+			using (var screen = Screen("wish-standard-banner-1920x1080.jpg"))
+			{
+				var size = screen.Size;
+				using (var g = Graphics.FromImage(screen))
+				{
+					foreach (var area in new[] { WishReader.PrimogemArea, WishReader.FateArea })
+					{
+						var r = WishReader.Scale(area, size);
+						using (var b = new SolidBrush(screen.GetPixel(r.Left + 2, r.Top + 2))) g.FillRectangle(b, r);
+					}
+					var line = WishReader.Scale(WishReader.BottomLine, size);
+					using (var b = new SolidBrush(screen.GetPixel(line.Right - 2, line.Top + 2))) g.FillRectangle(b, line);
+				}
+				var c = WishReader.Read(screen);
+				Assert.AreEqual(WishReader.Banner.Standard, c.Banner, c.LabelText);
+				Assert.IsNull(c.Primogems, c.PrimogemText);
+				Assert.IsNull(c.Fates, c.FateText);
+				Assert.IsNull(c.Starglitter, c.BottomText);
+				Assert.IsNull(c.Stardust, c.BottomText);
+				string warnings = string.Join("\n", log.Logs.Where(l => l.StartsWith("Warn|")));
+				StringAssert.Contains(warnings, "Primogems not used");
+				StringAssert.Contains(warnings, "Acquaint Fates not used");
+				StringAssert.Contains(warnings, "Starglitter and Stardust not used");
+			}
+		});
+
+		// Not the Wish screen at all: no banner, so no Fates, whatever the number areas hold.
+		[TestMethod]
+		public void AnotherScreenGivesNoFates() => WithEngines(() =>
+		{
+			using (var screen = Screen("paimon-menu-1920x1080.jpg"))
+			{
+				var c = WishReader.Read(screen);
+				Assert.AreEqual(WishReader.Banner.Unknown, c.Banner, c.LabelText);
+				Assert.IsNull(c.Fates, c.FateText);
+			}
+		});
+	}
+}

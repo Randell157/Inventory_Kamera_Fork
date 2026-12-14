@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -41,19 +40,13 @@ namespace InventoryKamera
 				(int)Math.Round(area.Right * screen.Width), (int)Math.Round(area.Bottom * screen.Height));
 
 		// The text is near-white over a starry background: keep only bright, unsaturated pixels, as black on white.
-		internal static Bitmap TextOnly(Bitmap screen, Rectangle area)
+		internal static bool IsBrightText(Color c)
 		{
-			var result = new Bitmap(area.Width, area.Height, PixelFormat.Format24bppRgb);
-			for (int y = 0; y < area.Height; y++)
-				for (int x = 0; x < area.Width; x++)
-				{
-					Color c = screen.GetPixel(area.Left + x, area.Top + y);
-					int min = Math.Min(c.R, Math.Min(c.G, c.B)), max = Math.Max(c.R, Math.Max(c.G, c.B));
-					bool text = min >= 165 && max - min <= 70;
-					result.SetPixel(x, y, text ? Color.Black : Color.White);
-				}
-			return result;
+			int min = Math.Min(c.R, Math.Min(c.G, c.B)), max = Math.Max(c.R, Math.Max(c.G, c.B));
+			return min >= 165 && max - min <= 70;
 		}
+
+		internal static Bitmap TextOnly(Bitmap screen, Rectangle area) => WishReader.TextOnly(screen, area, IsBrightText);
 
 		internal static string ReadLine(Bitmap screen, RectangleF area)
 		{
