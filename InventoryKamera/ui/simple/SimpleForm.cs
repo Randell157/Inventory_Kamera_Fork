@@ -142,12 +142,18 @@ namespace InventoryKamera
 		// the hidden options will do ("4★ and up, any level · Change"), and "Use standard settings" when
 		// something differs from the app's defaults (1.7, mockup 1A / 2A / 3A). The lines sit in a top-down
 		// flow, so an unticked item's line takes no room.
+		internal const string SummaryFontName = AdvancedText.StarTextFont;
+
 		private void BuildWhatToScan()
 		{
 			var what = Group("What to scan", 32, 196);
 			var flow = whatFlow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Bounds = new Rectangle(4, 18, 312, 177) };   // 2 px slack: 1 px margins round up at 150%
 			what.Controls.Add(flow);
 			var lineFont = new Font("Segoe UI", 8.25F);
+			// 1.9.0 (mockup "star-175", A): the summary lines say "3★ and up". Segoe UI has no ★, so Windows drew it
+			// from a fallback font, heavier and lower than the digits (most visible at 150-175 %). Segoe UI Symbol has
+			// the ★ and the same letters, so the lines use it.
+			var summaryFont = new Font(SummaryFontName, 8.25F);
 			foreach (var (box, text, setting, line, section) in new[] {
 				(Weapons, "Weapons", "ScanWeapons", WeaponsLine, AdvancedForm.Section.Weapons),
 				(Artifacts, "Artifacts", "ScanArtifacts", ArtifactsLine, AdvancedForm.Section.Artifacts),
@@ -164,7 +170,7 @@ namespace InventoryKamera
 				if (line == null) continue;
 				line.AutoSize = false;
 				line.Size = new Size(280, 15);
-				line.Font = lineFont;
+				line.Font = summaryFont;
 				line.Margin = new Padding(26, 0, 3, 1);
 				line.ForeColor = line.DisabledLinkColor = SystemColors.GrayText;
 				line.LinkColor = line.ActiveLinkColor = line.VisitedLinkColor = Color.FromArgb(0, 103, 192);

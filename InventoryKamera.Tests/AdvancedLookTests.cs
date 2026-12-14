@@ -74,6 +74,45 @@ namespace InventoryKamera.Tests
 		private static void Click(StarRating stars, Point at) =>
 			typeof(StarRating).GetMethod("OnMouseDown", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(stars, new object[] { new MouseEventArgs(MouseButtons.Left, 1, at.X, at.Y, 0) });
 
+		// 1.9.0 step 3 (the user's request after Simple's fix): "3★ and up" beside the stars is drawn in a font that has
+		// the ★, at the zoomed size, and the longest value still fits beside the stars at every zoom.
+		[TestMethod]
+		public void StarTextUsesAFontWithTheStarAndFits()
+		{
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			try
+			{
+				AppStartup.PrepareSettings();
+				using (var form = new AdvancedForm())
+				{
+					SimpleLookTests.Bind(form);
+					foreach (int zoom in new[] { 100, 125, 150, 175 })
+					{
+						Zoom.Set(form, zoom);
+						foreach (var stars in new[] { form.WeaponRarity, form.ArtifactRarity })
+							using (var text = stars.TextFont)
+							{
+								Assert.AreEqual(AdvancedText.StarTextFont, text.Name, $"{zoom} %");
+								Assert.AreEqual(stars.Font.Size, text.Size, 0.01, $"{zoom} %: zoomed with the control");
+								int room = stars.Width - stars.StarBounds(StarRating.Stars).Left - 4;
+								for (int value = 1; value <= StarRating.Stars; value++)
+								{
+									var size = TextRenderer.MeasureText(AdvancedText.Rarity(value), text);
+									Assert.IsTrue(size.Width <= room && size.Height <= stars.Height, $"{zoom} %, {value}★: needs {size}, has {room} x {stars.Height}");
+								}
+							}
+					}
+					Zoom.Set(form, 100);
+				}
+			}
+			finally
+			{
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+				UserInterface.Init(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+			}
+		}
+
 		[TestMethod]
 		public void StarsSetByClickAndKeys()
 		{

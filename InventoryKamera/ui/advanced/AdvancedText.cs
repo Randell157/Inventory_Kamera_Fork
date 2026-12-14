@@ -11,6 +11,10 @@ namespace InventoryKamera
 
 		internal static string Rarity(int stars) => $"{stars}★ and up";
 
+		// 1.9.0 (mockup "star-175", A): text with a ★ in it is drawn in Segoe UI Symbol. Segoe UI has no ★, so Windows
+		// drew it from a fallback font, heavier and lower than the digits; Segoe UI Symbol has the ★ and the same letters.
+		internal const string StarTextFont = "Segoe UI Symbol";
+
 		internal static string ErrorLog(int errors) => $"Error log ({errors:N0})";
 	}
 

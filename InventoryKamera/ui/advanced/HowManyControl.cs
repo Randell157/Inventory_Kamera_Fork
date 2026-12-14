@@ -117,6 +117,9 @@ namespace InventoryKamera
 
 		private Font StarFont => new Font(Font.FontFamily, Font.Size * 1.25f);
 
+		// The "3★ and up" beside the stars, in a font that has the ★ (1.9.0), at the control's own (zoomed) size.
+		internal Font TextFont => new Font(AdvancedText.StarTextFont, Font.Size, Font.Style, Font.Unit);
+
 		// Each star's box, worked out from the font so it grows with the zoom.
 		internal Rectangle StarBounds(int index)
 		{
@@ -136,7 +139,8 @@ namespace InventoryKamera
 						TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 			}
 			var textBox = new Rectangle(StarBounds(Stars).Left + 4, 0, Width - StarBounds(Stars).Left - 4, Height);
-			TextRenderer.DrawText(e.Graphics, AdvancedText.Rarity(value), Font, textBox, Enabled ? ForeColor : dark ? Theme.Dark.Gray : SystemColors.GrayText, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+			using (var text = TextFont)
+				TextRenderer.DrawText(e.Graphics, AdvancedText.Rarity(value), text, textBox, Enabled ? ForeColor : dark ? Theme.Dark.Gray : SystemColors.GrayText, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
 			if (Focused && ShowFocusCues)
 			{
 				var focus = new Rectangle(0, 0, StarBounds(Stars).Left, Height);

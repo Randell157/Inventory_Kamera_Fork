@@ -23,6 +23,68 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("first 5 characters", SimpleText.CharactersSummary(5));
 		}
 
+		// 1.9.0 step 3 (mockup "star-175", A): the summary lines are drawn in Segoe UI Symbol, which has the ★, instead
+		// of Segoe UI, where Windows borrowed the ★ from a fallback font. Still the symbol font after zooming, and the
+		// longest lines still fit at every zoom.
+		[TestMethod]
+		public void SummaryLinesUseAFontWithTheStarAndFit()
+		{
+			using (var probe = new System.Drawing.Font(SimpleForm.SummaryFontName, 8.25F))
+				Assert.AreEqual(SimpleForm.SummaryFontName, probe.Name, "installed (Windows swaps a missing font for another without saying so)");
+			Isolated(s =>
+			{
+				s.MinimumWeaponRarity = 5; s.MinimumWeaponLevel = 90; s.MinimumArtifactRarity = 5; s.MinimumArtifactLevel = 20; s.SortByObtained = 99; s.NumOfCharToScan = 99;
+				using (var form = new SimpleForm())
+				{
+					SimpleLookTests.Bind(form);
+					foreach (int zoom in new[] { 100, 125, 150, 175 })
+					{
+						Zoom.Set(form, zoom);
+						foreach (var line in new[] { form.WeaponsLine, form.ArtifactsLine, form.CharactersLine })
+						{
+							Assert.AreEqual(SimpleForm.SummaryFontName, line.Font.Name, $"{zoom} %: {line.Text}");
+							var size = TextRenderer.MeasureText(line.Text, line.Font);
+							Assert.IsTrue(size.Width <= line.Width, $"{zoom} %: \"{line.Text}\" needs {size.Width} px, has {line.Width}");
+							// Segoe UI Symbol measures a little taller (more room above the letters), so check the ink
+							// instead: its letters reach no pixel row that Segoe UI's didn't, so nothing new is cut off.
+							var (top, bottom) = InkRows(line);
+							var symbolFont = line.Font;
+							using (var plain = new System.Drawing.Font("Segoe UI", symbolFont.Size))
+							{
+								line.Font = plain;
+								var (plainTop, plainBottom) = InkRows(line);
+								line.Font = symbolFont;
+								Assert.IsTrue(top >= plainTop && bottom <= plainBottom, $"{zoom} %: ink rows {top}-{bottom}, Segoe UI's {plainTop}-{plainBottom}");
+							}
+						}
+						Assert.AreNotEqual(SimpleForm.SummaryFontName, form.UseStandard.Font.Name, "only the lines with a ★ change");
+					}
+					Zoom.Set(form, 100);
+				}
+			});
+		}
+
+		// The first and last pixel rows where a label draws anything other than its background.
+		private static (int, int) InkRows(Control c)
+		{
+			using (var bmp = new System.Drawing.Bitmap(c.Width, c.Height))
+			{
+				c.DrawToBitmap(bmp, new System.Drawing.Rectangle(0, 0, c.Width, c.Height));
+				var back = bmp.GetPixel(0, 0);
+				int top = -1, bottom = -1;
+				for (int y = 0; y < bmp.Height; y++)
+					for (int x = 0; x < bmp.Width; x++)
+					{
+						var p = bmp.GetPixel(x, y);
+						if (Math.Abs(p.R - back.R) + Math.Abs(p.G - back.G) + Math.Abs(p.B - back.B) <= 60) continue;
+						if (top < 0) top = y;
+						bottom = y;
+						break;
+					}
+				return (top, bottom);
+			}
+		}
+
 		private static void Isolated(Action<Properties.Settings> test)
 		{
 			var isolation = new MaterialQuantityTests();
