@@ -103,7 +103,9 @@ Before starting the scanner, you can (optionally) edit the following options:
 >
 > While scanning, **do not use your mouse or keyboard**. The scanner uses keyboard and mouse input to automate scanning.
 >
-> If you want to stop the scan early, press `ENTER` at any time. A stopped scan doesn't save an export file.
+> If you want to stop the scan early, press `ENTER` at any time. A popup confirms it, and a stopped scan doesn't save an export file.
+>
+> The scan also stops by itself if Genshin stops being the window in front, for example after Alt-Tab.
 
 2. Wait for Inventory Kamera to scan everything you ticked. When it's done, it tells you where the export was saved and how many items it found.
 
@@ -263,6 +265,8 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - **Count primogems and fates**: at the end of a scan, Inventory Kamera opens the Wish screen (F3), reads Primogems, Intertwined and Acquaint Fates, Masterless Starglitter and Stardust, and returns to the Paimon menu. They go to their own `genshinData_currency_<date>.json` file with `pullsAvailable` (Primogems ÷ 160 + Intertwined Fates + Starglitter ÷ 5, rounded down). A number that can't be read is left empty and reported, never guessed. 16:9 screens only; uses the game's default F3 and Q keys. Turn it on with the `Count primogems and fates` box (Simple, Advanced) or `Primogems and fates` (Classic); it works on its own too, without anything else ticked.
 - **New scan-complete window** instead of Windows' message box, dark in dark mode: pulls available first (when primogems were counted), then what was exported, what changed since your last scan (for example "Since 3 Dec, 19:33: +3 weapons, −4 artifacts", compared with the newest earlier export and currency file in the same folder, only for categories both scans have and this scan read in full, so "Only the first 5 characters" isn't shown as 93 fewer; a changed rarity or level filter does show up as a change), the files and the errors. `Open folder` opens Explorer with the new files selected.
 - The update popup's text now grows with `View` → `Zoom` like the rest of the popup; before, most of it stayed at 100%.
+- Stopping a scan with `ENTER` now shows a popup ("You stopped the scan with Enter. Nothing was saved.") and a red status line, instead of only changing the status line. Once the scan has finished reading and is saving its files, `ENTER` no longer interrupts it, so a file can't be cut off halfway.
+- A scan stops by itself when Genshin isn't the window in front (for example after Alt-Tab or a click on another window), instead of sending its clicks and key presses to that window. It waits half a second first, then stops like `ENTER` does, saves nothing, and says why and during which part of the scan.
 
 ### Look and feel
 - **Three looks** from a new `View` menu: Simple (the default for new installs), Advanced and Classic (the 1.4.5 window). Switching is instant and remembered. (1.7.0)

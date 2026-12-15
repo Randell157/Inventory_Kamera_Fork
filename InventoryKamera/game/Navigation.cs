@@ -18,7 +18,11 @@ namespace InventoryKamera
 	{
 		private static NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
-		internal static InputSimulator sim = new InputSimulator();
+		// 1.9.0: every key, click and scroll a scan sends goes through here and is checked by Guard first.
+		internal static readonly GuardedInput sim = new GuardedInput(() => Guard, new LiveInput());
+
+		// Armed by Initialize for the scan's game window; Off between scans.
+		internal static volatile ForegroundGuard Guard = ForegroundGuard.Off;
 		private static RECT WindowSize;
 		private static RECT WindowPosition;
 		private static Size AspectRatio;
@@ -64,6 +68,7 @@ namespace InventoryKamera
 						throw;
 					}
 
+					Guard = ForegroundGuard.For(handle);
 					Logger.Debug("Found {0}.exe", processName);
 					Logger.Debug("Window location ({0}x{1}): x={2}, y={3}", WindowSize.Width, WindowSize.Height, WindowPosition.Left, WindowPosition.Top);
 					return;
@@ -79,7 +84,7 @@ namespace InventoryKamera
 			WindowSize = new RECT();
 			WindowPosition = new RECT();
 			AspectRatio = new Size();
-			sim = new InputSimulator();
+			Guard = ForegroundGuard.Off;
 		}
 
 		#region Window Capturing
@@ -530,8 +535,8 @@ namespace InventoryKamera
 						SetWindowPlacement(handle, ref windowPlacement);
 					}
 
-					// Bring game to front
-					SetForegroundWindow(handle);
+					// Bring game to front. 1.9.0: logged, since a refusal now stops the scan at its first input.
+					Logger.Debug("Bring {0}.exe to front: {1}", processName, SetForegroundWindow(handle) != 0 ? "ok" : "refused by Windows");
 					return true;
 				}
 			}
@@ -543,10 +548,11 @@ namespace InventoryKamera
 		#region Mouse
 
 		[DllImport("user32.dll")]
-		public static extern bool SetCursorPos(int X, int Y);
+		private static extern bool SetCursorPos(int X, int Y);
 
 		public static bool SetCursor(int X, int Y)
         {
+			if (!Guard.Allow("move the cursor")) return false;
 			return SetCursorPos(GetPosition().Left + X, GetPosition().Top + Y);
 		}
 

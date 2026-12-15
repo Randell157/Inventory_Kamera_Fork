@@ -34,6 +34,12 @@ namespace InventoryKamera
 
 		private static Thread scannerThread;
 		private static volatile bool running;
+		// 1.9.0 (see EnterStops): scanEnding is set when the scan has sent its last input and starts saving, or is
+		// reporting an error; stopRequested when Enter has asked for the stop. Both are cleared in Start.
+		private static volatile bool scanEnding;
+		private static volatile bool stopRequested;
+		// Held only for the decision: Enter's (stop or not) and the scan's switch to saving. Never while waiting.
+		private static readonly object enterLock = new object();
 
 		// The last scan's data (empty until a scan has run). The "Open Genshin Optimizer" button exports it.
 		internal static InventoryKamera Data { get; private set; } = new InventoryKamera();
@@ -91,6 +97,9 @@ namespace InventoryKamera
 				return;
 			}
 			running = true;
+			ForegroundGuard.LastStop = null;
+			scanEnding = false;
+			stopRequested = false;
 
 			HotkeyManager.Current.AddOrReplace("Stop", Keys.Enter, Hotkey_Pressed);
 			Logger.Info("Hotkey registered");
@@ -148,6 +157,18 @@ namespace InventoryKamera
 					// The Data object of json object
 					Data.GatherData();
 
+					// 1.9.0: no more input from here on, only saving. Enter is ignored from now, so it can't cut a file
+					// off halfway or report "Nothing was saved" after files were written.
+					bool saving;
+					lock (enterLock)
+					{
+						saving = !stopRequested;
+						if (saving) scanEnding = true;
+					}
+					// Enter got in first: its stop is on the way, so wait for it here rather than start writing files.
+					if (!saving) Thread.Sleep(Timeout.Infinite);
+					Logger.Info("Scan input done; saving (Enter no longer stops the scan)");
+
 					// Covert to GOOD
 					GOOD good = new GOOD(Data, settings);
 					Logger.Info("Data converted to GOOD");
@@ -199,16 +220,34 @@ namespace InventoryKamera
 				}
 				catch (ThreadAbortException)
 				{
+					scanEnding = true;
 					// Workers can get stuck if the thread is aborted or an exception is raised
 					Data?.StopImageProcessorWorkers();
-					UserInterface.SetProgramStatus("Scan stopped");
+					// 1.9.0: stopped by the foreground check rather than the Enter key.
+					string stoppedAt = ForegroundGuard.LastStop;
+					if (stoppedAt == null)
+					{
+						// The Enter key. 1.9.0: also a popup, like the stop above (easy to miss on the status line alone).
+						// Enter is ignored once saving starts (scanEnding), so nothing has been written here.
+						UserInterface.SetProgramStatus(EnterStoppedStatus, ok: false);
+						window.ScanEnded("Scan stopped", EnterStoppedMessage, MessageBoxIcon.Information);
+					}
+					else
+					{
+						string message = ForegroundGuard.Message(ForegroundGuard.Section, stoppedAt);
+						UserInterface.AddError(message);
+						UserInterface.SetProgramStatus(ForegroundGuard.StoppedStatus, ok: false);
+						window.ScanEnded("Scan stopped", message, MessageBoxIcon.Warning);
+					}
 				}
 				catch (NotImplementedException ex)
 				{
+					scanEnding = true;
 					UserInterface.AddError(ex.ToString());
 				}
 				catch (Exception ex)
 				{
+					scanEnding = true;
 					// Workers can get stuck if the thread is aborted or an exception is raised
 					Data?.StopImageProcessorWorkers();
 					while (ex.InnerException != null) ex = ex.InnerException;
@@ -221,6 +260,7 @@ namespace InventoryKamera
 				}
 				finally
 				{
+					scanEnding = true;
 					Navigation.Reset();
 					ScanSettings.Release();
 					// Need to invoke method from the UI's handle, not the worker thread
@@ -236,19 +276,42 @@ namespace InventoryKamera
 			scannerThread.Start();
 		}
 
+		// 1.9.0: what a scan stopped with the Enter key says (status line and popup).
+		internal const string EnterStoppedStatus = "Scan stopped";
+		internal const string EnterStoppedMessage = "You stopped the scan with Enter. Nothing was saved.";
+
+		// Whether Enter still stops the scan. Not after the foreground check stopped it (it's reporting why); not once
+		// the scan is saving or reporting an error (nothing left to stop, and an abort could cut a file off halfway);
+		// and only once (a double-tap or held key mustn't abort a scan that's already stopping).
+		internal static bool EnterStops(bool guardStopped, bool scanEnding, bool stopRequested) => !guardStopped && !scanEnding && !stopRequested;
+
 		private static void Hotkey_Pressed(object sender, HotkeyEventArgs e)
 		{
 			Logger.Info("Hotkey pressed");
 			e.Handled = true;
 			// Check if scanner is running
-			if (scannerThread != null && scannerThread.IsAlive)
+			var thread = scannerThread;
+			if (thread != null && thread.IsAlive)
 			{
-				// Stop navigating weapons/artifacts
-				scannerThread.Abort();
+				// 1.9.0: see EnterStops.
+				lock (enterLock)
+				{
+					if (!EnterStops(ForegroundGuard.LastStop != null, scanEnding, stopRequested))
+					{
+						Logger.Info("Enter ignored: the scan is already stopping, saving or reporting an error");
+						return;
+					}
+					stopRequested = true;
+				}
 
-				UserInterface.SetProgramStatus("Scan Stopped");
+				// Stop navigating weapons/artifacts. 1.9.0: from another thread, since Abort can wait for the scan thread
+				// to leave a catch or finally, and that may be waiting on this window (Invoke): the window would freeze.
+				ThreadPool.QueueUserWorkItem(_ => thread.Abort());
 
-				Navigation.Reset();
+				// The guard may have stopped it in the same moment; then its reason stays on the status line.
+				if (ForegroundGuard.LastStop == null) UserInterface.SetProgramStatus(EnterStoppedStatus, ok: false);
+				// No Navigation.Reset here (1.9.0): the abort lands a moment later, and until then the scan still needs the
+				// window's size and the foreground check. The scan thread's finally resets it.
 			}
 		}
 

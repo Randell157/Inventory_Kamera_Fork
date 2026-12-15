@@ -163,6 +163,8 @@ namespace InventoryKamera
 			GenshinProcesor.RestartEngines();
 
 
+			ForegroundGuard.Section = "the first steps of the scan";
+
 			// 1.8.0: start on the Paimon menu, where the Traveler's name is read and every scan below begins.
 			// The menu was measured on 16:9 screens only; other shapes keep the old rule (start on the menu). If it
 			// isn't recognised the scan goes on as before (a menu drawn differently mustn't block every scan), with
@@ -184,6 +186,7 @@ namespace InventoryKamera
             if (ScanSettings.Current.ScanWeapons)
 			{
 				Logger.Info("Scanning weapons...");
+				ForegroundGuard.Section = "the weapon scan";
 				// Get Weapons
 				if (OpenTabOrReport(InventoryPage.Weapons, "Weapons"))
 				try
@@ -204,6 +207,7 @@ namespace InventoryKamera
 			if (ScanSettings.Current.ScanArtifacts)
 			{
 				Logger.Info("Scanning artifacts...");
+				ForegroundGuard.Section = "the artifact scan";
 
 				// Get Artifacts
 				if (OpenTabOrReport(InventoryPage.Artifacts, "Artifacts"))
@@ -227,6 +231,7 @@ namespace InventoryKamera
 			if (ScanSettings.Current.ScanCharacters)
 			{
 				Logger.Info("Scanning characters...");
+				ForegroundGuard.Section = "the character scan";
 				Logger.Info("Switching to party slot 1 (slot 1 key: {0})", Navigation.slotOneKey);
 				// Get characters
 				Navigation.CharacterScreen();
@@ -253,6 +258,7 @@ namespace InventoryKamera
 			if (ObtainDatesFile.Walks(ScanSettings.Current.ScanCharacters, ScanSettings.Current.ReadObtainDates))
 			{
 				Logger.Info("Reading obtain dates...");
+				ForegroundGuard.Section = "the obtain date step";
 				UserInterface.SetProgramStatus("Reading obtain dates…");
 				try
 				{
@@ -283,6 +289,7 @@ namespace InventoryKamera
 			if (ScanSettings.Current.ScanCharDevItems)
 			{
 				Logger.Info("Scanning character development materials...");
+				ForegroundGuard.Section = "the character development item scan";
 				// Get Materials
 				HashSet<Material> devItems = new HashSet<Material>();
 				if (OpenTabOrReport(InventoryPage.CharacterDevelopmentItems, "Character Development Items"))
@@ -305,6 +312,7 @@ namespace InventoryKamera
 			if (ScanSettings.Current.ScanMaterials)
 			{
 				Logger.Info("Scanning materials...");
+				ForegroundGuard.Section = "the material scan";
 				// Get Materials
 				HashSet<Material> materials = new HashSet<Material>();
 				if (OpenTabOrReport(InventoryPage.Materials, "Materials"))
@@ -327,6 +335,7 @@ namespace InventoryKamera
 			if (ScanSettings.Current.CountCurrency)
 			{
 				Logger.Info("Counting primogems and fates...");
+				ForegroundGuard.Section = "the primogem and fate count";
 				if (Navigation.GetAspectRatio() != new System.Drawing.Size(16, 9))
 					UserInterface.AddError("Primogems and fates are only counted on 16:9 screens (like 1920x1080), so they were skipped.");
 				else

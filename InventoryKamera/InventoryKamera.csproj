@@ -100,6 +100,7 @@
     <Compile Include="data\InventoryKamera.cs" />
     <Compile Include="data\OCRImageCollection.cs" />
     <Compile Include="data\Inventory.cs" />
+    <Compile Include="game\ForegroundGuard.cs" />
     <Compile Include="game\Navigation.cs" />
     <Compile Include="game\ScanSpeeds.cs" />
     <Compile Include="game\CustomNames.cs" />
