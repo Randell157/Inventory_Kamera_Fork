@@ -380,6 +380,34 @@ namespace InventoryKamera.Tests
 		}
 
 		[TestMethod]
+		public void DatesOnlyScanHasNoSinceLines()
+		{
+			// Live scan 14 Dec 2026: with no GOOD or currency file, the since lines threw "The path is not of a legal form".
+			Assert.AreEqual(0, SinceLastScan.For(null, null, SinceLastScan.Whole.All, null, null).Count);
+			Assert.AreEqual(0, SinceLastScan.For("", null, SinceLastScan.Whole.All, "", null).Count);
+			Assert.AreEqual(0, SinceLastScan.For("", null, SinceLastScan.Whole.All, Path.Combine(Path.GetTempPath(), "no-such-folder-ik", "genshinData_currency_2026_12_14_17_32.json"), null).Count, "an empty GOOD name next to a currency file");
+		}
+
+		// The window x of the leftmost pixel that isn't the background, in a picture of the control.
+		private static int FirstInkX(Control c, Color back)
+		{
+			using (var picture = new Bitmap(c.Width, c.Height))
+			{
+				using (var g = Graphics.FromImage(picture)) g.Clear(back);
+				c.DrawToBitmap(picture, new Rectangle(Point.Empty, c.Size));
+				// The first line of text only: a wrapped line's later lines start at the same x, but needn't with the same letter.
+				int rows = Math.Min(picture.Height, c.Font.Height);
+				for (int x = 0; x < picture.Width; x++)
+					for (int y = 0; y < rows; y++)
+					{
+						var p = picture.GetPixel(x, y);
+						if (Math.Abs(p.R - back.R) + Math.Abs(p.G - back.G) + Math.Abs(p.B - back.B) > 120) return c.Left + x;
+					}
+				return int.MaxValue;
+			}
+		}
+
+		[TestMethod]
 		public void WindowFitsItsTextAtEveryZoomInBothThemes()
 		{
 			var isolation = new MaterialQuantityTests();
@@ -414,6 +442,16 @@ namespace InventoryKamera.Tests
 							Assert.AreEqual(dark ? Theme.Dark.Ok : UserInterface.OkColor, since.ColorFor(true), at + ": rises green");
 							Assert.AreEqual(dark ? Theme.Dark.Error : UserInterface.ErrorColor, since.ColorFor(false), at + ": falls red");
 							Assert.AreEqual(dark, w.BackColor.GetBrightness() < 0.5f, at + ": window follows the theme");
+							// Live scan 14 Dec 2026: the since lines' text started about 4 px left of the other lines'.
+							// Compared with a label like the others, at the same x, showing the same text (letters differ in spacing).
+							using (var same = new ThemedLabel { Text = since.Text, Font = since.Font, AutoSize = true, UseMnemonic = false, Left = since.Left, ForeColor = since.ForeColor, BackColor = w.BackColor })
+							{
+								w.Controls.Add(same);
+								int sinceX = FirstInkX(since, w.BackColor), labelX = FirstInkX(same, w.BackColor);
+								w.Controls.Remove(same);
+								// Within a pixel at 100 %, two above it (labels pad a little less than DrawText at bigger sizes; before the fix: 3-4 px).
+								Assert.IsTrue(Math.Abs(sinceX - labelX) <= (zoom > 100 ? 2 : 1), $"{at}: since text starts at x {sinceX}, a label's at {labelX}");
+							}
 						}
 				}
 

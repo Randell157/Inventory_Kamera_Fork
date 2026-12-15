@@ -29,7 +29,10 @@ namespace InventoryKamera.Tests
 		}
 
 		private const string Vesna = "archive-vesna-1920x1080.jpg", Amber = "archive-amber-grid-bottom-1920x1080.jpg",
-			Menu = "paimon-menu-1920x1080.jpg";
+			Menu = "paimon-menu-1920x1080.jpg",
+			// 1.9.0 full scan, 14 Dec 2026: the menu's new layout puts the tile in the first column, where its picture
+			// spoils the label read (failed both before and after scrolling; this is after).
+			ScrolledMenu = "paimon-menu-scrolled-character-archive-1920x1080.png";
 
 		private static void WithCharacters(Action test)
 		{
@@ -139,6 +142,29 @@ namespace InventoryKamera.Tests
 				Assert.IsNull(ArchiveWalker.FindMenuTile(vesna), "no tile in the archive itself");
 			}
 		});
+
+		[TestMethod]
+		public void ArchiveTileIsFoundWhenItsPictureSpoilsTheLabel() => WithCharacters(() =>
+		{
+			using (var menu = Screen(ScrolledMenu))
+			{
+				Assert.IsFalse(ArchiveWalker.IsArchiveOpen(menu));
+				var tile = ArchiveWalker.FindMenuTile(menu);
+				Assert.IsNotNull(tile, "Character Archive tile on the scrolled menu");
+				var middle = new Point(tile.Value.Left + tile.Value.Width / 2, tile.Value.Top + tile.Value.Height / 2);
+				Assert.IsTrue(Rectangle.FromLTRB(124, 740, 268, 868).Contains(middle), $"clicks the Character Archive tile, not Character or Archive: {tile}");
+			}
+		});
+
+		[TestMethod]
+		public void ArchiveTileLabelMayHaveJunkInFront()
+		{
+			// Reads from the 14 Dec 2026 log.
+			foreach (var read in new[] { "Character Archive", "beongs// Character Archive", "begs] Character Archive", "Characler Archlve" })
+				Assert.IsTrue(ArchiveWalker.IsArchiveTileLabel(read), read);
+			foreach (var read in new[] { "WW Character", "Character", "bh Archive", "Archive", "H Popular Miliastra Wonderlands", "Adventurer Handbook", "beongs// WW Character", "xxxxxxxxxx Archive", "", null })
+				Assert.IsFalse(ArchiveWalker.IsArchiveTileLabel(read), read ?? "null");
+		}
 
 		[TestMethod]
 		public void TravelerGetsAmbersDate()

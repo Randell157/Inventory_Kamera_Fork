@@ -191,6 +191,7 @@ namespace InventoryKamera
 		}
 
 		private const TextFormatFlags Flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+		private const TextFormatFlags DrawFlags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
 		// Each word and where it goes, for a given width. A word's x is the width of the text before it on its line,
 		// measured as one string, so the spacing is the font's own (word by word, the padding added up).
@@ -201,11 +202,13 @@ namespace InventoryKamera
 			int mark = TextRenderer.MeasureText("|", Font, Size.Empty, Flags).Width;
 			int Width(string text) => text.Length == 0 ? 0 : TextRenderer.MeasureText(text + "|", Font, Size.Empty, Flags).Width - mark;
 			int lineHeight = TextRenderer.MeasureText("Ag", Font, Size.Empty, Flags).Height, y = 0;
+			// Room for the padding each word is drawn with (see OnPaint), so the last word on a line isn't clipped.
+			int padding = 2 * (int)Math.Ceiling(Font.Height / 6.0);   // TextRenderer's glyph-overhang padding, each side
 			string line = "";
 			foreach (var (text, up) in Parts)
 				foreach (var word in System.Text.RegularExpressions.Regex.Split(text, @"(?<= )").Where(w => w.Length > 0))
 				{
-					if (line.Length > 0 && Width(line + word.TrimEnd()) > width) { line = ""; y += lineHeight; }
+					if (line.Length > 0 && padding + Width(line + word.TrimEnd()) > width) { line = ""; y += lineHeight; }
 					if (line.Length == 0 && word.Trim().Length == 0) continue;   // no space at the start of a line
 					placed.Add((word, up, new Point(Width(line), y)));
 					line += word;
@@ -231,7 +234,9 @@ namespace InventoryKamera
 		protected override void OnPaint(PaintEventArgs e)
 		{
 			foreach (var (word, up, at) in PlaceWords(Width, out _))
-				TextRenderer.DrawText(e.Graphics, word.TrimEnd(), Font, at, ColorFor(up), Flags);
+				// Drawn with the padding a label's text gets (measured without it), so every word moves by the same inset
+				// as the window's other lines and they all start at the same x (live scan 14 Dec 2026: these sat ~4 px left).
+				TextRenderer.DrawText(e.Graphics, word.TrimEnd(), Font, new Rectangle(at, new Size(Width - at.X, Height - at.Y)), ColorFor(up), DrawFlags);
 		}
 	}
 }

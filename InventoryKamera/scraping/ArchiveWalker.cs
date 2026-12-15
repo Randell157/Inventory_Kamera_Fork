@@ -285,7 +285,7 @@ namespace InventoryKamera
 					{
 						string read = GenshinProcesor.AnalyzeText(text, Tesseract.PageSegMode.SingleBlock);
 						Logger.Debug("Obtain dates: menu tile at {0},{1} reads \"{2}\"", tile.Left, tile.Top, Regex.Replace(read, @"\s+", " ").Trim());
-						if (LooksLike(read, ArchiveLetters)) return tile;
+						if (IsArchiveTileLabel(read)) return tile;
 					}
 				}
 			}
@@ -309,6 +309,19 @@ namespace InventoryKamera
 
 		private static bool IsSlate(int r, int g, int b) =>
 			r >= 55 && r <= 110 && g >= 65 && g <= 120 && b >= 85 && b <= 135 && b - r >= 10;
+
+		/// <summary>
+		/// The Character Archive tile's label. 1.9.0 (live scan 14 Dec 2026): its card picture reaches into the label,
+		/// so bright bits of it can be read as letters in front ("beongs// Character Archive"). So the end of the read
+		/// counts too. The "Character" and "Archive" tiles still don't match: neither ends in both words.
+		/// </summary>
+		internal static bool IsArchiveTileLabel(string read)
+		{
+			if (LooksLike(read, ArchiveLetters)) return true;
+			string letters = Regex.Replace((read ?? "").ToLowerInvariant(), "[^a-z]", "");
+			return letters.Length > ArchiveLetters.Length
+				&& Navigation.EditDistance(letters.Substring(letters.Length - ArchiveLetters.Length), ArchiveLetters) <= 3;
+		}
 
 		internal static bool LooksLike(string text, string letters)
 		{

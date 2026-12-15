@@ -11,7 +11,7 @@ This scanner exports in `.GOOD`, a JSON-based exporting format, which allows you
 ## Download
 [LATEST DOWNLOAD HERE](https://github.com/Randell157/Inventory_Kamera_Fork/releases/latest) <- CLICK ME NOT THE "CODE" BUTTON NEAR THE TOP OF THIS PAGE
 
-**Tested with Genshin Impact 7.2** (Inventory Kamera 1.8.0, December 2026): a full scan of weapons, artifacts, characters with their obtain dates, character development items and materials at 1920×1080, and the export loaded into Genshin Optimizer.
+**Tested with Genshin Impact 7.2** (Inventory Kamera 1.9.0, December 2026): a full scan of weapons, artifacts, characters, character development items, materials, and primogems and fates at 1920×1080, plus the characters' obtain dates, and the export loaded into Genshin Optimizer.
 
 ## DISCORD
 The Discord server of the original Inventory Kamera project (not run by this fork): https://discord.gg/zh56aVWe3U
@@ -91,6 +91,7 @@ Before starting the scanner, you can (optionally) edit the following options:
 - Select which categories (weapons, artifacts, characters, items) you want to scan. Until something is ticked, the Scan button reads "Nothing selected". In Advanced and Classic, the options of an unticked category are greyed out.
 - Configure minimum weapon and artifact rarity to be scanned.
 - Tick `Read obtain dates` (off by default) to read the date each character joined your party from the Character Archive. With Characters ticked, the dates go into the export as `"obtained"`; without, or when some characters weren't read, they're saved to their own `genshinData_obtained_<date>.json` file. It was measured on 16:9 screens.
+- Tick `Count primogems and fates` (off by default; `Primogems and fates` in Classic) to read your Primogems, Intertwined and Acquaint Fates, Masterless Starglitter and Stardust from the Wish screen at the end of the scan. They're saved to their own `genshinData_currency_<date>.json` file with the pulls you have available. It works on its own too, needs a 16:9 screen, and uses the game's default F3 and Q keys.
 - "Delay per item" sets the scan speed. **Auto** (recommended) waits for each weapon and artifact card, and each character screen, to finish loading before reading it; it is usually both the fastest and the most reliable choice. The fixed speeds (Fastest 100 ms to Slowest 300 ms) also check the card; pick a slower one if menus or characters are misread. Hover over it to see every wait and the trade-offs. In the Classic look, you can switch the drop-down to a slider with Options → Scan Speed Control → Slider.
 - Constellations and talent levels are read straight from the lists on the character screen, at every speed; anything unclear is clicked and read the old way.
 - Set the folder the exports are saved to (`Save exports to` in Simple and Advanced, `File Location` in Classic).
@@ -103,11 +104,11 @@ Before starting the scanner, you can (optionally) edit the following options:
 >
 > While scanning, **do not use your mouse or keyboard**. The scanner uses keyboard and mouse input to automate scanning.
 >
-> If you want to stop the scan early, press `ENTER` at any time. A popup confirms it, and a stopped scan doesn't save an export file.
+> If you want to stop the scan early, press `ENTER` while it's scanning (once it's saving its files, it finishes). A popup confirms it, and a stopped scan doesn't save an export file.
 >
 > The scan also stops by itself if Genshin stops being the window in front, for example after Alt-Tab.
 
-2. Wait for Inventory Kamera to scan everything you ticked. When it's done, it tells you where the export was saved and how many items it found.
+2. Wait for Inventory Kamera to scan everything you ticked. When it's done, a window shows what was exported, what changed since your last scan, your pulls available (when you counted primogems), the files and any errors. `Open folder` opens Explorer with the new files selected.
 
 3. Press `Open export folder` to open that folder in File Explorer. To load the export into [Genshin Optimizer](https://frzyc.github.io/genshin-optimizer/#/), press `Open Genshin Optimizer`: it copies the data to your clipboard and opens the site.
 
@@ -257,17 +258,6 @@ Inventory Kamera only supports _**English**_ currently. This limitation is due t
 
 Everything this project changed compared to [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera) 1.4.5, the version it started from. The version in brackets is the release that brought it. Exports are still GOOD format, and settings from 1.4.5 carry over. Each release's full notes are on the [releases page](https://github.com/Randell157/Inventory_Kamera_Fork/releases).
 
-### Not released yet
-- A scan uses the settings as they were when you pressed Scan. Boxes changed during a scan apply to the next one, instead of changing the rest of the scan and which files it writes.
-- Obtain dates are no longer lost when Characters is ticked but only some characters, or none, were read (for example with "Only the first 5 characters"). All the dates then also go to their own `genshinData_obtained_<date>.json` file, as when only Read obtain dates is ticked.
-- `Open Genshin Optimizer` after a scan sends the same data the scan wrote to its file, even if options were changed since.
-- The "3★ and up" text in Simple's summary lines and next to Advanced's rarity stars draws the ★ in the same style as the text. Before, it came from a fallback font and looked heavier than the digits, most visibly at 150% and 175% zoom.
-- **Count primogems and fates**: at the end of a scan, Inventory Kamera opens the Wish screen (F3), reads Primogems, Intertwined and Acquaint Fates, Masterless Starglitter and Stardust, and returns to the Paimon menu. They go to their own `genshinData_currency_<date>.json` file with `pullsAvailable` (Primogems ÷ 160 + Intertwined Fates + Starglitter ÷ 5, rounded down). A number that can't be read is left empty and reported, never guessed. 16:9 screens only; uses the game's default F3 and Q keys. Turn it on with the `Count primogems and fates` box (Simple, Advanced) or `Primogems and fates` (Classic); it works on its own too, without anything else ticked.
-- **New scan-complete window** instead of Windows' message box, dark in dark mode: pulls available first (when primogems were counted), then what was exported, what changed since your last scan (for example "Since 3 Dec, 19:33: +3 weapons, −4 artifacts", compared with the newest earlier export and currency file in the same folder, only for categories both scans have and this scan read in full, so "Only the first 5 characters" isn't shown as 93 fewer; a changed rarity or level filter does show up as a change), the files and the errors. `Open folder` opens Explorer with the new files selected.
-- The update popup's text now grows with `View` → `Zoom` like the rest of the popup; before, most of it stayed at 100%.
-- Stopping a scan with `ENTER` now shows a popup ("You stopped the scan with Enter. Nothing was saved.") and a red status line, instead of only changing the status line. Once the scan has finished reading and is saving its files, `ENTER` no longer interrupts it, so a file can't be cut off halfway.
-- A scan stops by itself when Genshin isn't the window in front (for example after Alt-Tab or a click on another window), instead of sending its clicks and key presses to that window. It waits half a second first, then stops like `ENTER` does, saves nothing, and says why and during which part of the scan.
-
 ### Look and feel
 - **Three looks** from a new `View` menu: Simple (the default for new installs), Advanced and Classic (the 1.4.5 window). Switching is instant and remembered. (1.7.0)
 - **Simple** shows what to scan, one line per category with the options in use, `Change` links that open Advanced at that setting, and `Use standard settings`. While scanning it shows progress only. (1.7.0)
@@ -285,6 +275,10 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - Tooltips say plainly what each option does, one idea per line and the same in every look, and most stay up for 20 seconds instead of 5. The scan speed tooltip now says "Items read at the same time" instead of "OCR workers" and "Added waiting per 1,000 items" instead of "Waiting for 1,000 items". (1.8.0)
 - An empty Traveler name box shows, in grey, the name read from the game at the last scan (for example "Aether (from the game)"), or "Read from the game" before your first scan. The box stays empty, so each scan reads the name again; type a name to use your own. (1.8.0)
 - Advanced shows the talent levels under the constellation while characters are scanned. (1.8.0)
+- The "3★ and up" text in Simple's summary lines and next to Advanced's rarity stars draws the ★ in the same style as the text. Before, it came from a fallback font and looked heavier than the digits, most visibly at 150% and 175% zoom. (1.9.0)
+- **New scan-complete window** instead of Windows' message box, dark in dark mode: pulls available first (when primogems were counted), then what was exported, what changed since your last scan (for example "Since 3 Dec, 19:33: +3 weapons, −4 artifacts", compared with the newest earlier export and currency file in the same folder, only for categories both scans have and this scan read in full, so "Only the first 5 characters" isn't shown as 93 fewer; a changed rarity or level filter does show up as a change), the files and the errors. `Open folder` opens Explorer with the new files selected. (1.9.0)
+- The update popup's text now grows with `View` → `Zoom` like the rest of the popup; before, most of it stayed at 100%. (1.9.0)
+- Switching between Simple, Advanced and Classic, or changing the zoom, shows the window fully drawn at once. Before, its checkboxes, boxes and buttons appeared as white boxes for a moment, most visibly in dark mode. (1.9.0)
 
 ### Scanning speed and reliability
 - **Auto scan speed** (the default for new installs): each weapon and artifact card, and each character screen, is read as soon as it has finished loading. (1.6.0, 1.6.1)
@@ -294,6 +288,9 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - The character scan starts at party slot 1 (the saved slot-1 key is repaired). (1.5.1)
 - Scans start on the first press: the last scan's screenshots are cleared in the background. (1.5.1)
 - A scan started outside the Paimon menu opens it first (one Esc, or two from a screen such as the Inventory), so the Traveler's name is read from the right screen. If the menu still isn't recognised, the scan goes on and the error log says to start on the Paimon menu. This works on 16:9 screens; on others, still start on the Paimon menu. (1.8.0)
+- A scan uses the settings as they were when you pressed Scan. Boxes changed during a scan apply to the next one, instead of changing the rest of the scan and which files it writes. (1.9.0)
+- A scan stops by itself when Genshin isn't the window in front (for example after Alt-Tab or a click on another window), instead of sending its clicks and key presses to that window. It waits half a second first, then stops like `ENTER` does, saves nothing, and says why and during which part of the scan. (1.9.0)
+- Stopping a scan with `ENTER` now shows a popup ("You stopped the scan with Enter. Nothing was saved.") and a red status line, instead of only changing the status line. Once the scan has finished reading and is saving its files, `ENTER` no longer interrupts it, so a file can't be cut off halfway. (1.9.0)
 
 ### Exported data
 - **Cryo Traveler** is scanned. (1.5.0)
@@ -305,6 +302,10 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - Long or cut-off character names are read correctly. (1.6.0)
 - **Read obtain dates** (new, off by default, in every look): reads the date each character joined your party from the Character Archive, a page at a time, stopping after Amber and going back to the Paimon menu. With Characters ticked, each character in the export gets `"obtained": "yyyy-MM-dd"`; with only this ticked, the dates go to their own `genshinData_obtained_<date>.json` file. The Traveler gets Amber's date, and characters you don't own are skipped. If it loses its place and three pages bring no new character, it stops and says so in the log. While it runs, Advanced and Classic show each character's name and date. With the option off, the export is exactly as before. Measured on 16:9 screens; elsewhere some dates may be missed, and the log says so. In Advanced it has its own box, and in Simple `Use standard settings` moved to the Materials row to make room. (1.8.0)
 - Characters holding a weapon below your minimum weapon rarity or level get their real weapon in the export, not a made-up 1★ starter weapon. This applies when characters are scanned with weapons equipped; spare weapons below the minimum are still left out. The weapon scan then goes through the whole list, so it takes a little longer if you keep many low weapons. (1.8.0)
+- **Count primogems and fates**: at the end of a scan, Inventory Kamera opens the Wish screen (F3), reads Primogems, Intertwined and Acquaint Fates, Masterless Starglitter and Stardust, and returns to the Paimon menu. They go to their own `genshinData_currency_<date>.json` file with `pullsAvailable` (Primogems ÷ 160 + Intertwined Fates + Starglitter ÷ 5, rounded down). A number that can't be read is left empty and reported, never guessed. 16:9 screens only; uses the game's default F3 and Q keys. Turn it on with the `Count primogems and fates` box (Simple, Advanced) or `Primogems and fates` (Classic); it works on its own too, without anything else ticked. (1.9.0)
+- Obtain dates are no longer lost when Characters is ticked but only some characters, or none, were read (for example with "Only the first 5 characters"). All the dates then also go to their own `genshinData_obtained_<date>.json` file, as when only Read obtain dates is ticked. (1.9.0)
+- `Open Genshin Optimizer` after a scan sends the same data the scan wrote to its file, even if options were changed since. (1.9.0)
+- `Read obtain dates` finds the Character Archive tile in the Paimon menu's new layout (with the Miliastra tiles), where the tile's picture gets read as part of its name. Before, no dates were read and the error log said "No obtain dates were read". (1.9.0)
 
 ### Game data and updates
 - **One Updates window** (`Options` → `Updates…`) for the app and the game data, with release notes, `Check now`, `Skip this version` and `Remind me later`. (1.7.0)

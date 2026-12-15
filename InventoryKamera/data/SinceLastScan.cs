@@ -165,7 +165,12 @@ namespace InventoryKamera
 		internal static List<Line> For(string goodFile, GOOD good, Whole whole, string currencyFile, Currency currency)
 		{
 			var lines = new List<Line>();
-			string folder = Path.GetDirectoryName(goodFile ?? currencyFile ?? "");
+			// A dates-only scan writes neither (live scan 14 Dec 2026: Path.GetDirectoryName("") threw, and the scan
+			// ended with an error popup although its dates file was saved).
+			if (string.IsNullOrEmpty(goodFile)) goodFile = null;
+			if (string.IsNullOrEmpty(currencyFile)) currencyFile = null;
+			if (goodFile == null && currencyFile == null) return lines;
+			string folder = Path.GetDirectoryName(goodFile ?? currencyFile);
 			if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return lines;
 			string[] files;
 			try { files = Directory.GetFiles(folder, "genshinData_*.json"); }

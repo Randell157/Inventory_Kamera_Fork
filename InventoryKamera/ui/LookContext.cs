@@ -102,10 +102,14 @@ namespace InventoryKamera
 			Shown = look;
 			window = next;
 			UserInterface.StatusZoom = ShownZoom / 100f;
-			next.Show();       // the new window appears first, then the old one goes, so there's no empty moment
-			Zoom.MarkShown(next);
+			// 1.9.0: shown fully drawn, with what BecameShown updates already in it; then the old one goes, so there's
+			// no empty moment.
+			Seamless.Show(next, () =>
+			{
+				Zoom.MarkShown(next);
+				(next as ILookWindow)?.BecameShown();
+			});
 			next.Activate();
-			(next as ILookWindow)?.BecameShown();
 			if (old != null && old != next)
 			{
 				old.Hide();
@@ -149,10 +153,13 @@ namespace InventoryKamera
 
 			var area = Screen.FromControl(window).WorkingArea;
 			var topLeft = window.Location;
-			Zoom.Set(window, Zoom.Usable(percent, Zoom.Measure(window), area));
-			window.Location = Placement.KeepTopLeft(topLeft, window.Size, area);
-			UserInterface.StatusZoom = ShownZoom / 100f;
-			(window as ILookWindow)?.BecameShown();   // Classic re-fits its status line
+			var shown = window;
+			Zoom.Set(shown, Zoom.Usable(percent, Zoom.Measure(shown), area), () =>
+			{
+				UserInterface.StatusZoom = Zoom.Current(shown) / 100f;
+				(shown as ILookWindow)?.BecameShown();   // Classic re-fits its status line; in the same repaint (1.9.0)
+				shown.Location = Placement.KeepTopLeft(topLeft, shown.Size, area);   // moved before it's drawn at the new size
+			});
 			Logger.Info("Zoom chosen: {0}; the {1} look is now at {2} ({3} ms)", Zoom.MenuText(percent), Shown, Zoom.MenuText(ShownZoom), watch.ElapsedMilliseconds);
 		}
 

@@ -122,6 +122,7 @@
     <Compile Include="ui\ThemedControls.cs" />
     <Compile Include="ui\ScanSections.cs" />
     <Compile Include="ui\TravelerHint.cs" />
+    <Compile Include="ui\Seamless.cs" />
     <Compile Include="ui\Zoom.cs" />
     <Compile Include="ui\ZoomMenuRenderer.cs" />
     <Compile Include="ui\GameDataLine.cs">

@@ -77,10 +77,12 @@ namespace InventoryKamera
 
 		// Changes the zoom of a window in place (shown or hidden). Its sizes and fonts are remembered the first
 		// time and every later zoom is worked out from those, so going back and forth never drifts.
-		internal static void Set(Form window, int percent)
+		// whileHidden (1.9.0): runs after the rescale, before the repaint, so its changes are in the same picture. While
+		// drawing is paused Windows reports the window as not visible (IsWindowVisible); WinForms' Visible is unaffected.
+		internal static void Set(Form window, int percent, Action whileHidden = null)
 		{
 			int now = Current(window);
-			if (percent == now) return;
+			if (percent == now) { whileHidden?.Invoke(); return; }
 			if (!snapshots.TryGetValue(window, out var snapshot))
 			{
 				snapshot = Take(window, now);
@@ -89,16 +91,20 @@ namespace InventoryKamera
 
 			bool redraw = window.IsHandleCreated && window.Visible;
 			if (redraw) SendMessage(window.Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);   // no half-drawn frames
-			try { Scale(window, snapshot, percent); }
+			try
+			{
+				Scale(window, snapshot, percent);
+				percents.GetOrCreateValue(window).Value = percent;
+				whileHidden?.Invoke();
+			}
 			finally
 			{
 				if (redraw)
 				{
 					SendMessage(window.Handle, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero);
-					window.Refresh();
+					Seamless.Repaint(window);   // all controls drawn together, not one by one (1.9.0)
 				}
 			}
-			percents.GetOrCreateValue(window).Value = percent;
 		}
 
 		// Every control's size, position and own font at one zoom.
