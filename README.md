@@ -279,6 +279,7 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - **New scan-complete window** instead of Windows' message box, dark in dark mode: pulls available first (when primogems were counted), then what was exported, what changed since your last scan (for example "Since 3 Dec, 19:33: +3 weapons, −4 artifacts", compared with the newest earlier export and currency file in the same folder, only for categories both scans have and this scan read in full, so "Only the first 5 characters" isn't shown as 93 fewer; a changed rarity or level filter does show up as a change), the files and the errors. `Open folder` opens Explorer with the new files selected. (1.9.0)
 - The update popup's text now grows with `View` → `Zoom` like the rest of the popup; before, most of it stayed at 100%. (1.9.0)
 - Switching between Simple, Advanced and Classic, or changing the zoom, shows the window fully drawn at once. Before, its checkboxes, boxes and buttons appeared as white boxes for a moment, most visibly in dark mode. (1.9.0)
+- In dark mode, tooltips appear dark at once. Before, each one flashed white first, most visibly while pointing at the choices in the open "Delay per item" list. (1.9.1)
 
 ### Scanning speed and reliability
 - **Auto scan speed** (the default for new installs): each weapon and artifact card, and each character screen, is read as soon as it has finished loading. (1.6.0, 1.6.1)

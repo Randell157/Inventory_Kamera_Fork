@@ -264,6 +264,66 @@ namespace InventoryKamera.Tests
 			}
 		}
 
+		// 1.9.1: a dark tooltip appears at once on a dark background. Windows' fade drew its frames light, so
+		// each tip (above all the scan speed list's, one per choice pointed at) flashed white before going dark.
+		[TestMethod]
+		public void DarkTooltipsDontFadeInLight()
+		{
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			var windowsWas = Theme.WindowsIsDark;
+			Theme.WindowsIsDark = () => false;
+			try
+			{
+				AppStartup.PrepareSettings();
+				Properties.Settings.Default.Theme = (int)ThemeChoice.Dark;   // the app starts dark
+				Theme.Refresh();
+
+				using (var simple = new SimpleForm())
+				using (var advanced = new AdvancedForm())
+				{
+					SimpleLookTests.Bind(simple);
+					SimpleLookTests.Bind(advanced);
+					var speed = advanced.SpeedTips;
+					var tips = new (string, ToolTip, Control)[]
+					{
+						("Simple", Field<ToolTip>(simple, "tips"), simple),
+						("Advanced", Field<ToolTip>(advanced, "tips"), advanced),
+						("speed (chosen)", Field<ToolTip>(speed, "current"), Field<ComboBox>(advanced, "ScanSpeed")),
+						("speed (pointed at)", Field<ToolTip>(speed, "choice"), Field<ComboBox>(advanced, "ScanSpeed")),
+					};
+					// As when the windows are first shown: their windows are made after Attach themed them.
+					foreach (var (_, _, owner) in tips) { var made = owner.FindForm().Handle; made = owner.Handle; }
+
+					void Expect(bool dark, string when)
+					{
+						foreach (var (name, tip, _) in tips)
+						{
+							Assert.AreEqual(dark, tip.OwnerDraw, $"{when}: {name} drawn by the app");
+							Assert.AreEqual(!dark, tip.UseFading, $"{when}: {name} fades");
+							Assert.AreEqual(!dark, tip.UseAnimation, $"{when}: {name} slides");
+							Assert.AreEqual((dark ? Theme.Dark.Surface : SystemColors.Info).ToArgb(), tip.BackColor.ToArgb(), $"{when}: {name} background");
+							Assert.AreEqual((dark ? Theme.Dark.Text : SystemColors.InfoText).ToArgb(), tip.ForeColor.ToArgb(), $"{when}: {name} text");
+						}
+					}
+
+					Expect(true, "started dark");
+					Theme.Set(ThemeChoice.Light);
+					Expect(false, "Light");
+					Theme.Set(ThemeChoice.Dark);
+					Expect(true, "Dark again");
+				}
+			}
+			finally
+			{
+				Properties.Settings.Default.Theme = (int)ThemeChoice.Light;
+				Theme.Refresh();
+				Theme.WindowsIsDark = windowsWas;
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+				UserInterface.Init(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+			}
+		}
+
 		// Pixels close to the dark palette's grey text colour in a picture of the control.
 		private static int GreyPixels(Control c)
 		{

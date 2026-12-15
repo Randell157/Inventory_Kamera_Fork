@@ -48,7 +48,12 @@ namespace InventoryKamera
 			bool inOpenList = box.DroppedDown && (e.State & DrawItemState.ComboBoxEdit) == 0;
 			if (inOpenList && (e.State & DrawItemState.Selected) != 0 && e.Index != shownChoice)
 			{
+				// 1.9.1: the tip for the previous choice is hidden first. Moved while showing, Windows repainted it
+				// itself for a frame, light and with the old text, before the app drew it dark (seen in a recording).
+				// A tip shown from hidden is drawn by the app from its first frame.
+				int previous = shownChoice;
 				shownChoice = e.Index;
+				if (previous >= 0) choice.Hide(box);
 				// Beside the list, level with the choice. The list opens right under the box.
 				choice.Show(ScanSpeeds.TooltipText(ScanSpeeds.StepAt(e.Index), forChoice: true), box,
 					box.Width + 6, box.Height + e.Bounds.Top);

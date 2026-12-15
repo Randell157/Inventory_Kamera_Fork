@@ -435,9 +435,30 @@ namespace InventoryKamera
 
 		// ---------------------------------------------------------------- tooltips
 		// Windows draws tooltips light; a registered one is drawn by the app while its window is dark.
+		// 1.9.1: Windows fades a tooltip in, and draws the fade's frames itself, in its light style; the app's
+		// dark drawing came only once the fade ended. So every dark tooltip flashed white first, most of all
+		// the scan speed list's, which shows a new one for each choice pointed at. A dark tooltip appears at
+		// once, on a dark background; a light one keeps Windows' fade.
 		internal static void Register(ToolTip tip, Control owner)
 		{
-			void Show() => tip.OwnerDraw = IsDarkFor(owner);
+			bool animate = tip.UseAnimation, fade = tip.UseFading;
+			Color lightBack = tip.BackColor, lightFore = tip.ForeColor;
+			// Just before a tip shows: only what is safe then (changing the fade remakes the tip's window).
+			void Show()
+			{
+				bool dark = IsDarkFor(owner);
+				tip.OwnerDraw = dark;
+				tip.BackColor = dark ? Dark.Surface : lightBack;
+				tip.ForeColor = dark ? Dark.Text : lightFore;
+			}
+			// When the theme changes, when the owner's window is made, and once now.
+			void Follow()
+			{
+				bool dark = IsDarkFor(owner);
+				tip.UseAnimation = !dark && animate;
+				tip.UseFading = !dark && fade;
+				Show();
+			}
 			tip.Draw += (s, e) =>
 			{
 				using (var back = new SolidBrush(Dark.Surface)) e.Graphics.FillRectangle(back, e.Bounds);
@@ -450,9 +471,13 @@ namespace InventoryKamera
 				TextRenderer.DrawText(e.Graphics, e.ToolTipText, e.Font, at, Dark.Text, flags);
 			};
 			tip.Popup += (s, e) => Show();
-			Changed += Show;
-			owner.Disposed += (s, e) => Changed -= Show;
-			Show();
+			Changed += Follow;
+			owner.Disposed += (s, e) => Changed -= Follow;
+			// A window registers its tips before Attach themes it, so it isn't dark yet here; by the time its
+			// window is made (as it is first shown) it is. Not followed: a popup's darkness changing with the look
+			// (AttachPopup); no popup registers a tip, so one that does needs that too.
+			owner.HandleCreated += (s, e) => Follow();
+			Follow();
 		}
 
 		// ---------------------------------------------------------------- what Windows draws
