@@ -509,7 +509,7 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("Genshin Impact 7.2", w.DataHave.Text);
 			Assert.AreEqual("7.3", w.DataNewest.Text);
 			Assert.IsTrue(Shown(w.UpdateData) && Shown(w.DataLater));
-			Assert.IsFalse(Shown(w.DownloadAgain));
+			Assert.IsFalse(Shown(w.DownloadAgain) || Shown(w.DownloadAgainNote), "new data: no Download again, no GitLab note");
 			Assert.AreEqual("Last checked: today, 3:12 PM", w.LastChecked.Text);
 			Assert.IsTrue(w.Daily.Checked, "once a day is on by default");
 
@@ -541,6 +541,8 @@ namespace InventoryKamera.Tests
 			Assert.IsFalse(Shown(w.UpdateApp) || Shown(w.AppBadge));
 			Assert.AreEqual("✓ Up to date.", w.DataMessage.Text);
 			Assert.IsTrue(Shown(w.DownloadAgain));
+			Assert.IsTrue(Shown(w.DownloadAgainNote), "the GitLab note comes with Download again");
+			Assert.AreEqual("GitLab allows only a few downloads an hour, so click once.", w.DownloadAgainNote.Text);
 
 			await w.UpdateGameDataAsync(force: true);   // Download again, with a canned answer
 			Assert.AreEqual("✓ Updated to game data 7.2.", w.DataMessage.Text);
@@ -812,6 +814,39 @@ namespace InventoryKamera.Tests
 						var needed = TextRenderer.MeasureText(wait, w.DataMessage.Font, new Size(w.DataMessage.Width, int.MaxValue), TextFormatFlags.WordBreak);
 						Assert.IsTrue(needed.Height <= w.DataMessage.Height, $"at {step} %: the wait message fits ({needed.Height} > {w.DataMessage.Height})");
 					}
+
+				// The GitLab note beside Download again: on the link's row, after it, inside the box, at every zoom step.
+				var upToDate = Result("v1.7.0", new Version(7, 2));
+				foreach (int step in new[] { 100, 175, 300 })
+					using (var w = new UpdatesForm(() => Task.FromResult(upToDate), force => Task.FromResult((true, "")), () => Now))
+					{
+						SimpleLookTests.Bind(w);
+						w.ShowResult(upToDate);
+						Zoom.Apply(w, step);
+						Label note = w.DownloadAgainNote; LinkLabel link = w.DownloadAgain;
+						int textWidth = TextRenderer.MeasureText(note.Text, note.Font).Width;
+						Assert.IsTrue(note.Left >= link.Left + link.PreferredWidth, $"at {step} %: the note starts after the link ({note.Left} < {link.Left + link.PreferredWidth})");
+						Assert.IsTrue(note.Left + textWidth <= note.Parent.ClientSize.Width, $"at {step} %: the note ends inside the box ({note.Left + textWidth} > {note.Parent.ClientSize.Width})");
+						Assert.IsTrue(Math.Abs(note.Top - link.Top) <= 2, $"at {step} %: same row as the link ({note.Top} vs {link.Top})");
+						Assert.IsTrue(note.Bottom <= note.Parent.ClientSize.Height, $"at {step} %: inside the box vertically");
+						Assert.AreEqual(w.LastChecked.ForeColor, note.ForeColor, $"at {step} %: the same grey as Last checked (themed)");
+					}
+
+				// While Download again runs, the note goes with the link; it comes back with the result.
+				// The sandbox's game data is 7.1, so the check says 7.1 is the newest: up to date before and after.
+				var sandboxUpToDate = Result("v1.7.0", new Version(7, 1));
+				var answer = new TaskCompletionSource<(bool, string)>();
+				using (var w = new UpdatesForm(() => Task.FromResult(sandboxUpToDate), force => answer.Task, () => Now))
+				{
+					SimpleLookTests.Bind(w);
+					w.RunCheckAsync().GetAwaiter().GetResult();   // the window keeps this result and shows it again after a download
+					Assert.IsTrue(Shown(w.DownloadAgainNote));
+					var running = w.UpdateGameDataAsync(force: true);
+					Assert.IsFalse(Shown(w.DownloadAgain) || Shown(w.DownloadAgainNote), "downloading: neither shown");
+					answer.SetResult((true, "✓ Updated to game data 7.1."));
+					running.GetAwaiter().GetResult();
+					Assert.IsTrue(Shown(w.DownloadAgain) && Shown(w.DownloadAgainNote), "done: both back");
+				}
 
 				// Same check for both (Check now, or a launch whose game data was due): nothing added.
 				settings.LastDataCheck = Now;

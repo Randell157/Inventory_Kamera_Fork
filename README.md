@@ -258,6 +258,9 @@ Inventory Kamera only supports _**English**_ currently. This limitation is due t
 
 Everything this project changed compared to [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera) 1.4.5, the version it started from. The version in brackets is the release that brought it. Exports are still GOOD format, and settings from 1.4.5 carry over. Each release's full notes are on the [releases page](https://github.com/Randell157/Inventory_Kamera_Fork/releases).
 
+### Not released yet
+- In `Options` → `Updates…`, a grey note next to `Download again` says that GitLab allows only a few downloads an hour, so click it once. Each click downloads all the game data again, and several clicks in a row can make GitLab refuse downloads for a while.
+
 ### Look and feel
 - **Three looks** from a new `View` menu: Simple (the default for new installs), Advanced and Classic (the 1.4.5 window). Switching is instant and remembered. (1.7.0)
 - **Simple** shows what to scan, one line per category with the options in use, `Change` links that open Advanced at that setting, and `Use standard settings`. While scanning it shows progress only. (1.7.0)

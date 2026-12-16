@@ -35,6 +35,7 @@ namespace InventoryKamera
 		internal readonly Label DataBadge = Badge(), DataHave = new ThemedLabel(), DataNewest = new ThemedLabel(), DataMessage = new ThemedLabel();
 		internal readonly Button DataLater = new Button(), UpdateData = new Button();
 		internal readonly LinkLabel DownloadAgain = new LinkLabel();
+		internal readonly Label DownloadAgainNote = new ThemedLabel();   // GitLab's limit, beside Download again
 		// Footer
 		internal readonly Label LastChecked = new ThemedLabel();
 		internal readonly CheckBox Daily = new ZoomCheckBox();
@@ -178,6 +179,12 @@ namespace InventoryKamera
 			DownloadAgain.Location = new Point(10, 114);
 			DownloadAgain.LinkClicked += async (s, e) => await UpdateGameDataAsync(force: true);
 			data.Controls.Add(DownloadAgain);
+			// Download again fetches every file from GitLab, which refuses for a while after a few downloads (429).
+			DownloadAgainNote.Text = DownloadAgainNoteText;
+			DownloadAgainNote.AutoSize = true;
+			DownloadAgainNote.ForeColor = SystemColors.GrayText;
+			DownloadAgainNote.Location = new Point(DownloadAgain.Left + DownloadAgain.PreferredWidth + 8, DownloadAgain.Top);
+			data.Controls.Add(DownloadAgainNote);
 			DataLater.Text = "Remind me later";
 			DataLater.SetBounds(232, 110, 110, 28);
 			DataLater.Click += (s, e) => RemindData();
@@ -243,7 +250,7 @@ namespace InventoryKamera
 				Updates.DataCheckedText(Settings.LastDataCheck, Settings.LastUpdateCheck, now());   // 1.9.2: game data may be from an earlier check
 			DataNewest.Font = new Font(Font, dataNew ? FontStyle.Bold : FontStyle.Regular);
 			DataLater.Visible = UpdateData.Visible = dataNew;
-			DownloadAgain.Visible = result != null && !dataNew && result.DataError == null;
+			DownloadAgain.Visible = DownloadAgainNote.Visible = result != null && !dataNew && result.DataError == null;
 			if (result == null) Message(DataMessage, "Checking…", SystemColors.GrayText);
 			else if (result.DataError != null) Message(DataMessage, result.DataError, Red);
 			else if (dataNew) Message(DataMessage, $"New characters, weapons and artifact sets for {result.DataRemote.ToString(2)}. Scans need it to name them. Downloaded from GitLab.", SystemColors.ControlText);
@@ -321,6 +328,7 @@ namespace InventoryKamera
 
 		#region One-click update (step 6)
 
+		internal const string DownloadAgainNoteText = "GitLab allows only a few downloads an hour, so click once.";
 		internal const string UpdateHint = "Downloads it from GitHub, checks it, installs it and restarts.";
 		internal const string ReleasePageLink = "Open the release page";
 
@@ -422,7 +430,7 @@ namespace InventoryKamera
 		{
 			SetBusy(true);
 			Message(DataMessage, "Downloading game data… (this can take a minute)", Color.FromArgb(146, 64, 14));
-			DownloadAgain.Visible = DataLater.Visible = UpdateData.Visible = false;
+			DownloadAgain.Visible = DownloadAgainNote.Visible = DataLater.Visible = UpdateData.Visible = false;
 			try
 			{
 				var (ok, message) = await updateGameData(force);
