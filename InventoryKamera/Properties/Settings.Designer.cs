@@ -311,7 +311,55 @@ namespace InventoryKamera.Properties {
                 this["LastUpdateCheck"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("1000-01-01")]
+        public global::System.DateTime LastDataCheck {
+            get {
+                return ((global::System.DateTime)(this["LastDataCheck"]));
+            }
+            set {
+                this["LastDataCheck"] = value;
+            }
+        }
         
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("1000-01-01")]
+        public global::System.DateTime LastUpdatePrompt {
+            get {
+                return ((global::System.DateTime)(this["LastUpdatePrompt"]));
+            }
+            set {
+                this["LastUpdatePrompt"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string LastPromptApp {
+            get {
+                return ((string)(this["LastPromptApp"]));
+            }
+            set {
+                this["LastPromptApp"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string LastPromptData {
+            get {
+                return ((string)(this["LastPromptData"]));
+            }
+            set {
+                this["LastPromptData"] = value;
+            }
+        }
+
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("0.0.0.0")]

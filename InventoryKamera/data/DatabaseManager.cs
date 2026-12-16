@@ -212,6 +212,7 @@ namespace InventoryKamera
                 {
                     Logger.Info("Forcing update for game data");
                     Properties.Settings.Default.LastUpdateCheck = DateTime.MinValue;
+                    Properties.Settings.Default.LastDataCheck = DateTime.MinValue;   // 1.9.2: game data has its own day
                     RemoteVersion = CheckRemoteVersion();
                 }
 

@@ -177,11 +177,15 @@ namespace InventoryKamera
 		void IZoomed.Zoomed(int percent) => Arrange(percent / (float)Zoom.Normal);
 
 		// After the launch check: asks once (Remind me later: again tomorrow; Skip: never for that version).
+		// 1.9.2: at most once a day, unless it has something newer to show (Updates.PromptDue).
 		internal static void ShowAfterCheck(Form owner)
 		{
 			if (owner == null || owner.IsDisposed || ScanSession.IsRunning || !UpdateNotice.Any) return;
 			var result = UpdateNotice.Last;
 			bool app = UpdateNotice.App, data = UpdateNotice.Data;
+			var now = DateTime.Now;
+			if (!Due(result, app, data, now)) return;
+			Record(result, app, data, now);
 			string chosen;
 			using (var prompt = new UpdatePrompt(result, app, data))
 			{
@@ -192,6 +196,27 @@ namespace InventoryKamera
 			}
 			Logger.Info("Update popup answer: {0}", chosen ?? "closed");
 			Act(owner, chosen, app, data, DateTime.Now);
+		}
+
+		// Whether the popup shows now; when it doesn't, the log says so and from when it may again.
+		internal static bool Due(UpdateResult result, bool app, bool data, DateTime now)
+		{
+			var settings = Properties.Settings.Default;
+			if (Updates.PromptDue(app, data, result?.Latest, result?.DataRemote, settings.LastUpdatePrompt, settings.LastPromptApp, settings.LastPromptData, now,
+				settings.AppRemindAfter, settings.DataRemindAfter))
+				return true;
+			Logger.Info(Updates.HeldText(settings.LastUpdatePrompt));   // only reached with something to show (ShowAfterCheck checks Any)
+			return false;
+		}
+
+		// Remembers when the popup showed and the newest it showed of each, whatever the answer.
+		internal static void Record(UpdateResult result, bool app, bool data, DateTime now)
+		{
+			var settings = Properties.Settings.Default;
+			settings.LastUpdatePrompt = now;
+			if (app && result?.LatestTag != null) settings.LastPromptApp = result.LatestTag;
+			if (data && result?.DataRemote != null) settings.LastPromptData = result.DataRemote.ToString();
+			settings.Save();
 		}
 
 		internal static void Act(Form owner, string chosen, bool app, bool data, DateTime now, Action<Form, Func<UpdatesForm, System.Threading.Tasks.Task>> showUpdates = null)

@@ -82,6 +82,15 @@ namespace InventoryKamera
 				settings.Save();
 			}
 
+			// 1.9.2: game data has its own check time. Settings from before take it from their one check time,
+			// once, so upgrading adds no GitLab request and later app-only checks don't move it.
+			if (Updates.IsUnset(settings.LastDataCheck) && !Updates.IsUnset(settings.LastUpdateCheck))
+			{
+				settings.LastDataCheck = settings.LastUpdateCheck;
+				Logger.Info("Game data check time taken from the last update check: {0:g}", settings.LastDataCheck);
+				settings.Save();
+			}
+
 			if (!hadSettings && !settings.LooksHintShown)
 			{
 				settings.LooksHintShown = true;   // a new install starts on Simple: nothing to point out
@@ -119,24 +128,27 @@ namespace InventoryKamera
 
 		// After the first window appears (not again when switching looks).
 		// Once per launch, after the first window appears. A new install downloads its lookup tables; then,
-		// once a day (Options → Updates… → "Check once a day by itself"), a background check for a newer app
-		// and newer game data. It never pops up: the status line and a dot on Options say what it found.
-		internal static async Task RunChecksAsync(ILookWindow window)
+		// while Options → Updates… → "Check when the app starts" is on, a background check: the app version
+		// at every launch (1.9.2), the game data once a day. The menu-bar button shows what it found, and a
+		// popup asks when something new turned up.
+		internal static async Task RunChecksAsync(ILookWindow window, IUpdateSource source = null)   // source: tests
 		{
 			if (Database.TablesMissing)
 				await DownloadMissingTablesAsync(window);   // a new install: the data is the newest there is
 
 			var settings = Properties.Settings.Default;
 			var now = DateTime.Now;
-			if (!Updates.CheckDue(settings.AutoCheckUpdates, settings.LastUpdateCheck, now, settings.AppRemindAfter, settings.DataRemindAfter))
+			if (!Updates.AppCheckDue(settings.AutoCheckUpdates))
 			{
-				Logger.Info(settings.AutoCheckUpdates ? "Update check: last one {0:g}, next after a day" : "Update check: off (checked only with Check now)", settings.LastUpdateCheck);
-				UpdateNotice.Restore(new OnlineUpdateSource().Current, Database?.TablesMissing == false ? Database.LocalVersion : null);   // the button, from the last check
+				Logger.Info("Update check: off (checked only with Check now)");
+				UpdateNotice.Restore((source ?? new OnlineUpdateSource()).Current, Database?.TablesMissing == false ? Database.LocalVersion : null);   // the button, from the last check
 				return;
 			}
-			if (now - settings.LastUpdateCheck < Updates.Daily && Updates.ReminderPassed(settings.LastUpdateCheck, now, settings.AppRemindAfter, settings.DataRemindAfter))
-				Logger.Info("Update check: a Remind me later time has passed, checking again");
-			await UpdateNotice.CheckNowAsync();
+			var lastData = Updates.CarriedDataCheck(settings.LastDataCheck, settings.LastUpdateCheck);
+			bool data = Updates.DataCheckDue(settings.AutoCheckUpdates, lastData, now, settings.DataRemindAfter);
+			if (data && now - lastData < Updates.Daily && lastData <= now)
+				Logger.Info("Update check: the game data's Remind me later time has passed, checking it again");
+			await UpdateNotice.CheckNowAsync(source, data);
 			UpdatePrompt.ShowAfterCheck(window as Form);   // 1.7.2: asks once when something new turned up
 		}
 

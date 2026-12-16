@@ -21,12 +21,21 @@ namespace InventoryKamera.Tests
 			internal string Tag = "v1.7.1";
 			internal Exception AppFails, DataFails;
 			internal Version Remote = new Version(7, 3);
-			public Version Current => new Version(1, 7, 0, 6734);
-			public Task<ReleaseInfo> LatestReleaseAsync() =>
-				AppFails != null ? throw AppFails
-				: Task.FromResult(new ReleaseInfo { Tag = Tag, Published = new DateTime(2026, 12, 3, 18, 0, 0, DateTimeKind.Utc), Notes = "## What's new\n- **Simple** shows what it scans\n- See [the issue](https://example.invalid/1)", Url = "https://github.com/x/y/releases/tag/" + Tag });
+			internal Version Running = new Version(1, 7, 0, 6734);
+			internal int GitHubCalls, GitLabCalls;   // 1.9.2: which services a check asked
+			public Version Current => Running;
+			public Task<ReleaseInfo> LatestReleaseAsync()
+			{
+				GitHubCalls++;
+				return AppFails != null ? throw AppFails
+					: Task.FromResult(new ReleaseInfo { Tag = Tag, Published = new DateTime(2026, 12, 3, 18, 0, 0, DateTimeKind.Utc), Notes = "## What's new\n- **Simple** shows what it scans\n- See [the issue](https://example.invalid/1)", Url = "https://github.com/x/y/releases/tag/" + Tag });
+			}
 			public Version LocalGameData => new Version(7, 2);
-			public Task<Version> RemoteGameDataAsync() => DataFails != null ? throw DataFails : Task.FromResult(Remote);
+			public Task<Version> RemoteGameDataAsync()
+			{
+				GitLabCalls++;
+				return DataFails != null ? throw DataFails : Task.FromResult(Remote);
+			}
 		}
 
 		[TestMethod]
@@ -42,66 +51,69 @@ namespace InventoryKamera.Tests
 			Assert.IsFalse(Updates.IsNewer(null, new Version(1, 7, 0)));
 		}
 
+		// 1.9.2 (your request): the app version at every launch while the switch is on; game data once a day.
 		[TestMethod]
-		public void OnceADay()
+		public void AppEveryLaunchGameDataOnceADay()
 		{
-			Assert.IsTrue(Updates.CheckDue(true, new DateTime(1000, 1, 1), Now), "never checked");
-			Assert.IsTrue(Updates.CheckDue(true, Now.AddHours(-25), Now));
-			Assert.IsFalse(Updates.CheckDue(true, Now.AddHours(-23), Now), "checked earlier today");
-			Assert.IsTrue(Updates.CheckDue(true, Now.AddDays(3), Now), "a check in the future: the clock was changed");
-			Assert.IsFalse(Updates.CheckDue(false, new DateTime(1000, 1, 1), Now), "switched off");
+			Assert.IsTrue(Updates.AppCheckDue(true), "on: every launch");
+			Assert.IsFalse(Updates.AppCheckDue(false), "switched off");
+
+			var never = new DateTime(1000, 1, 1);
+			Assert.IsTrue(Updates.DataCheckDue(true, never, Now, never), "never checked");
+			Assert.IsTrue(Updates.DataCheckDue(true, Now.AddHours(-25), Now, never));
+			Assert.IsFalse(Updates.DataCheckDue(true, Now.AddHours(-23), Now, never), "checked earlier today");
+			Assert.IsTrue(Updates.DataCheckDue(true, Now.AddDays(3), Now, never), "a check in the future: the clock was changed");
+			Assert.IsFalse(Updates.DataCheckDue(false, never, Now, never), "switched off");
+
+			// The log's "next from": a day after the last check, or a reminder that ends sooner.
+			Assert.AreEqual(Now.AddDays(1), Updates.NextDataCheck(Now, never));
+			Assert.AreEqual(Now.AddHours(5), Updates.NextDataCheck(Now, Now.AddHours(5)), "a reminder ending sooner");
+			Assert.AreEqual(Now.AddDays(1), Updates.NextDataCheck(Now, Now.AddHours(-5)), "a reminder that ended before the check");
+			Assert.AreEqual(Now.AddDays(1), Updates.NextDataCheck(Now, Now.AddDays(2)), "a reminder ending later: the check is due first");
 		}
 
-		// Your plan (2026-11-22): "Remind me later" means the next launch after 24 hours. Walks the launch
-		// logic through the clock: CheckDue decides whether a launch checks; a check moves LastUpdateCheck;
-		// ShowApp / ShowData decide whether the notice (button and popup) shows.
+		// Your plan (2026-11-22): "Remind me later" means the next launch after 24 hours. The app is checked at
+		// every launch, so its reminder only decides whether the notice shows; game data's reminder also makes
+		// its once-a-day check due again once it has passed.
 		[TestMethod]
 		public void RemindMeLaterComesBackAtTheNextLaunchAfterItsTime()
 		{
 			var day1 = new DateTime(2026, 11, 22);
-			DateTime lastCheck = day1.AddHours(17);              // the launch check at 17:00
 			DateTime remind = day1.AddHours(18) + Updates.Daily;  // Remind me later clicked at 18:00
 			var never = DateTime.MinValue;
 			var result = Result();
 
-			bool Launch(DateTime at, bool auto = true, DateTime? dataRemind = null)
-			{
-				if (!Updates.CheckDue(auto, lastCheck, at, remind, dataRemind ?? never)) return false;
-				lastCheck = at;   // the check runs
-				return Updates.ShowApp(result, "", remind, at);
-			}
+			Assert.IsFalse(Updates.ShowApp(result, "", remind, day1.AddDays(1).AddHours(17.5)), "next day 17:30: checked, but the reminder hides it");
+			Assert.IsTrue(Updates.ShowApp(result, "", remind, day1.AddDays(1).AddHours(18) + TimeSpan.FromMinutes(5)), "18:05: the reminder has passed, so it shows");
 
-			Assert.IsFalse(Launch(day1.AddDays(1).AddHours(17.5)), "next day 17:30: it checks (a day passed) but the reminder hides it");
-			Assert.AreEqual(day1.AddDays(1).AddHours(17.5), lastCheck, "that launch did check");
-			Assert.IsTrue(Launch(day1.AddDays(1).AddHours(18) + TimeSpan.FromMinutes(5)), "18:05: the reminder has passed, so it checks again and shows");
-			Assert.IsFalse(Updates.CheckDue(true, lastCheck, lastCheck.AddHours(2), remind, never), "after that check the reminder no longer forces checks");
-
-			// Game data's own reminder works the same way.
-			lastCheck = day1.AddHours(17);
+			// Game data: checked 17:00, reminder until 18:00 the next day.
+			DateTime lastData = day1.AddHours(17);
 			var dataReminder = day1.AddHours(18) + Updates.Daily;
-			Assert.IsTrue(Updates.CheckDue(true, day1.AddDays(1).AddHours(17.5), day1.AddDays(1).AddHours(18.1), never, dataReminder), "game data reminder passed: due");
+			Assert.IsTrue(Updates.DataCheckDue(true, lastData, day1.AddDays(1).AddHours(17.5), dataReminder), "next day 17:30: a day passed");
+			lastData = day1.AddDays(1).AddHours(17.5);   // that check ran, the reminder still hides it
+			Assert.IsTrue(Updates.DataCheckDue(true, lastData, day1.AddDays(1).AddHours(18.1), dataReminder), "18:06: the reminder passed: due again");
+			lastData = day1.AddDays(1).AddHours(18.1);
+			Assert.IsFalse(Updates.DataCheckDue(true, lastData, lastData.AddHours(2), dataReminder), "after that check the reminder no longer forces checks");
+			Assert.IsFalse(Updates.DataCheckDue(true, lastData, lastData.AddHours(2), never));
 		}
 
 		[TestMethod]
-		public void WithoutAReminderStillOnceADayAndOffMeansOff()
+		public void WithoutAReminderGameDataStillOnceADayAndOffMeansOff()
 		{
 			var never = DateTime.MinValue;
 			var lastCheck = Now.AddHours(-3);
-			Assert.IsFalse(Updates.CheckDue(true, lastCheck, Now, never, never), "no reminder: not again within a day");
-			Assert.IsFalse(Updates.CheckDue(true, lastCheck, Now, Now.AddHours(-5), never), "a reminder that ended before the last check isn't waiting");
-			Assert.IsFalse(Updates.CheckDue(true, lastCheck, Now, Now.AddHours(2), never), "a reminder still in the future: not yet");
-			Assert.IsTrue(Updates.CheckDue(true, Now.AddHours(-25), Now, never, never), "a day later: due as before");
-			Assert.IsFalse(Updates.CheckDue(false, lastCheck, Now, Now.AddHours(-1), never), "Check once a day off: no launch check, reminder or not");
-			Assert.IsFalse(Updates.CheckDue(false, Now.AddDays(-5), Now, never, never), "off");
+			Assert.IsFalse(Updates.DataCheckDue(true, lastCheck, Now, never), "no reminder: not again within a day");
+			Assert.IsFalse(Updates.DataCheckDue(true, lastCheck, Now, Now.AddHours(-5)), "a reminder that ended before the last check isn't waiting");
+			Assert.IsFalse(Updates.DataCheckDue(true, lastCheck, Now, Now.AddHours(2)), "a reminder still in the future: not yet");
+			Assert.IsTrue(Updates.DataCheckDue(true, Now.AddHours(-25), Now, never), "a day later: due as before");
+			Assert.IsFalse(Updates.DataCheckDue(false, lastCheck, Now, Now.AddHours(-1)), "switch off: no launch check, reminder or not");
+			Assert.IsFalse(Updates.DataCheckDue(false, Now.AddDays(-5), Now, never), "off");
 		}
 
-		// Skip this version sets no reminder, so it changes nothing about when checks run, and the skipped
-		// version never shows while the next one does.
+		// Skip this version sets no reminder, and the skipped version never shows while the next one does.
 		[TestMethod]
 		public void SkipIsUnaffectedByTheReminderFix()
 		{
-			var lastCheck = Now.AddHours(-3);
-			Assert.IsFalse(Updates.CheckDue(true, lastCheck, Now, DateTime.MinValue, DateTime.MinValue));
 			Assert.IsFalse(Updates.ShowApp(Result("v1.7.1"), "v1.7.1", DateTime.MinValue, Now.AddDays(10)), "skipped: never comes back");
 			Assert.IsTrue(Updates.ShowApp(Result("v1.7.2"), "v1.7.1", DateTime.MinValue, Now), "the next version does");
 		}
@@ -139,10 +151,11 @@ namespace InventoryKamera.Tests
 				Assert.IsNull(UpdateNotice.Deserialize(damaged, new Version(1, 7, 0), new Version(7, 2)), $"damaged: {damaged ?? "null"}");
 		}
 
-		// A check saves its result; a launch on a day the check isn't due restores it, sets the button and asks
-		// nothing (the popup is only called after a real check, which this launch doesn't run).
+		// 1.9.2. The live case of 2026-12-15: a check at 00:14 found nothing new; 1.9.1 was published in the
+		// afternoon; a launch at 15:33 didn't ask GitHub (once a day) and showed nothing. Now every launch asks
+		// GitHub; GitLab only once a day, the game data notice carried over in between.
 		[TestMethod]
-		public async Task LaunchWithoutACheckBringsTheButtonBack()
+		public async Task EveryLaunchAsksGitHubAndGitLabOnceADay()
 		{
 			var isolation = new MaterialQuantityTests();
 			isolation.IsolateSettingsDataAndLogs();
@@ -152,21 +165,206 @@ namespace InventoryKamera.Tests
 				AppStartup.PrepareSettings();
 				var settings = Properties.Settings.Default;
 				settings.AutoCheckUpdates = true;
-				await UpdateNotice.CheckNowAsync(new Canned());   // yesterday's check, say
-				Assert.IsFalse(string.IsNullOrEmpty(settings.LastUpdateResult), "the check was saved");
-				Assert.AreEqual("v1.7.1", UpdateNotice.Deserialize(settings.LastUpdateResult, new Version(1, 7, 0), new Version(7, 2)).LatestTag);
-
-				UpdateNotice.Reset();   // the app closes
-				Assert.IsFalse(UpdateNotice.Any);
-				var earlier = DateTime.Now.AddHours(-2);
-				settings.LastUpdateCheck = earlier;   // checked earlier today: the launch won't check
 				if (AppStartup.Database == null || AppStartup.Database.TablesMissing)
 					Assert.Inconclusive("the sandbox has no lookup tables; the launch would try to download them");
-				await AppStartup.RunChecksAsync(new CountingWindow());
-				Assert.AreEqual(earlier, settings.LastUpdateCheck, "no new check ran");
-				Assert.IsNotNull(UpdateNotice.Last, "restored at launch");
-				Assert.AreEqual("v1.7.1", UpdateNotice.Last.LatestTag);
+
+				// Earlier today: the latest release is the version running here, so nothing new for the app.
+				var morning = new Canned { Tag = "v1.7.0" };
+				await UpdateNotice.CheckNowAsync(morning);
+				Assert.AreEqual((1, 1), (morning.GitHubCalls, morning.GitLabCalls), "a full check asks both");
+				Assert.IsFalse(UpdateNotice.App, "nothing new for the app yet");
+				var earlier = DateTime.Now.AddHours(-1);
+				settings.LastUpdateCheck = settings.LastDataCheck = earlier;
+				UpdateNotice.Reset();   // the app closes
+
+				// 1.7.1 is published, then the app starts again the same day.
+				var afternoon = new Canned { Tag = "v1.7.1" };
+				await AppStartup.RunChecksAsync(new CountingWindow(), afternoon);
+				Assert.AreEqual(1, afternoon.GitHubCalls, "the app version is checked at every launch");
+				Assert.AreEqual(0, afternoon.GitLabCalls, "game data was checked within the day: GitLab not asked");
+				Assert.IsTrue(UpdateNotice.App, "1.7.1 is found at once (the popup's and the button's condition)");
+				Assert.AreEqual(new Version(7, 3), UpdateNotice.Last.DataRemote, "the game data notice is carried over from the earlier check");
+				Assert.IsTrue(UpdateNotice.Data);
+				Assert.AreEqual(earlier, settings.LastDataCheck, "game data's day isn't moved by an app-only check");
+				Assert.IsTrue(settings.LastUpdateCheck > earlier, "the app check is recorded");
+				var saved = UpdateNotice.Deserialize(settings.LastUpdateResult, new Version(1, 7, 0), new Version(7, 2));
+				Assert.AreEqual("v1.7.1", saved.LatestTag, "saved for the next launch");
+				Assert.AreEqual(new Version(7, 3), saved.DataRemote, "with the carried game data");
+
+				// A day after the game data check: both again.
+				settings.LastDataCheck = DateTime.Now.AddHours(-25);
+				UpdateNotice.Reset();
+				var nextDay = new Canned { Tag = "v1.7.1" };
+				await AppStartup.RunChecksAsync(new CountingWindow(), nextDay);
+				Assert.AreEqual((1, 1), (nextDay.GitHubCalls, nextDay.GitLabCalls), "a day later: GitLab too");
+				Assert.IsTrue(DateTime.Now - settings.LastDataCheck < TimeSpan.FromMinutes(1), "game data's day starts again");
+
+				// Review 2026-12-15: when the saved check has no game data result (its GitLab check failed), an
+				// app-only launch asks GitLab after all, rather than call the game data up to date for a day.
+				var offline = new Canned { DataFails = new System.Net.WebException("x") };
+				await UpdateNotice.CheckNowAsync(offline);
+				Assert.IsNotNull(UpdateNotice.Last.DataError);
+				settings.LastDataCheck = DateTime.Now.AddHours(-1);
+				UpdateNotice.Reset();
+				var retry = new Canned { Tag = "v1.7.1" };
+				await AppStartup.RunChecksAsync(new CountingWindow(), retry);
+				Assert.AreEqual((1, 1), (retry.GitHubCalls, retry.GitLabCalls), "nothing to carry: GitLab asked again");
+				Assert.AreEqual(new Version(7, 3), UpdateNotice.Last.DataRemote);
+				Assert.IsNull(UpdateNotice.Last.DataError);
+
+				// Check now in the Updates window always asks both.
+				var button = new Canned();
+				await UpdateNotice.CheckNowAsync(button);
+				Assert.AreEqual((1, 1), (button.GitHubCalls, button.GitLabCalls), "Check now asks both");
+
+				// Switched off: nothing is asked; the saved check brings the button back.
+				settings.AutoCheckUpdates = false;
+				UpdateNotice.Reset();
+				var off = new Canned();
+				await AppStartup.RunChecksAsync(new CountingWindow(), off);
+				Assert.AreEqual((0, 0), (off.GitHubCalls, off.GitLabCalls), "off: no launch check");
+				Assert.IsNotNull(UpdateNotice.Last, "restored from the saved check");
 				Assert.AreEqual(AppStartup.Database.LocalVersion, UpdateNotice.Last.DataLocal, "compared with this PC's game data");
+			}
+			finally
+			{
+				UpdateNotice.Reset();
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+			}
+		}
+
+		// 1.9.2 (your pick): every launch checks the app, but the popup comes at most once a day, unless it has
+		// something newer to show. The cases of the plan, on one day's clock.
+		[TestMethod]
+		public void PopupAtMostOnceADayUnlessSomethingNew()
+		{
+			var day = new DateTime(2026, 12, 15);
+			var v191 = new Version(1, 9, 1);
+			var data73 = new Version(7, 3);
+			var never = new DateTime(1000, 1, 1);
+			bool Due(DateTime at, DateTime last, string lastApp, string lastData, bool app = true, bool data = false, Version latest = null, Version remote = null) =>
+				Updates.PromptDue(app, data, latest ?? v191, remote ?? data73, last, lastApp, lastData, at);
+
+			Assert.IsTrue(Due(day.AddHours(10), never, "", ""), "never shown: shows");
+			// Shown at 10:00 for 1.9.1 and closed with X.
+			var shown = day.AddHours(10);
+			Assert.IsFalse(Due(day.AddHours(14), shown, "v1.9.1", ""), "14:00 the same day: held, the button only");
+			Assert.IsTrue(Due(day.AddDays(1).AddHours(10), shown, "v1.9.1", ""), "10:00 the next day: shows again");
+			Assert.IsTrue(Due(day.AddHours(14), shown, "v1.9.1", "", latest: new Version(1, 9, 2)), "a newer release found at 14:00: shows at once");
+			Assert.IsTrue(Due(day.AddHours(14), shown, "v1.9.1", "", data: true), "new game data found at 14:00: shows at once");
+			Assert.IsFalse(Due(day.AddHours(14), shown, "v1.9.1", "7.3", data: true), "the same game data as shown: held");
+			Assert.IsFalse(Due(day.AddHours(14), shown, "v1.9.1", "7.3", app: false, data: true), "the app updated since, data as shown: held");
+			Assert.IsTrue(Due(day.AddHours(14), shown, "v1.9.1", "7.2", app: false, data: true), "data newer than shown: shows");
+			Assert.IsTrue(Due(day.AddHours(9), shown, "v1.9.1", ""), "shown 'in the future': the clock was changed");
+			Assert.IsFalse(Due(day.AddDays(2), shown, "", "", app: false, data: false), "nothing to show: never");
+			Assert.IsTrue(Due(day.AddHours(14), shown, "junk", ""), "an unreadable saved version counts as not shown");
+			Assert.IsTrue(Updates.PromptDue(true, false, v191, null, shown, "v1.9.1", "", day.AddHours(14), appRemindAfter: day.AddHours(13)),
+				"a Remind me later that ended since the last popup: shows");
+			Assert.IsFalse(Updates.PromptDue(true, false, v191, null, shown, "v1.9.1", "", day.AddHours(14), appRemindAfter: day.AddHours(9)),
+				"a reminder that ended before the last popup: held");
+			Assert.IsTrue(Updates.PromptDue(false, true, null, data73, shown, "", "7.3", day.AddHours(14), dataRemindAfter: day.AddHours(13)),
+				"the same for game data");
+
+			// Remind me later and Skip work before the popup rule: they hide the notice, so there's nothing to show.
+			var result = Result("v1.9.1");
+			result.Current = new Version(1, 9, 0, 1);
+			Assert.IsFalse(Updates.ShowApp(result, "", day.AddHours(10) + Updates.Daily, day.AddHours(14)), "Remind me later: hidden until tomorrow");
+			Assert.IsFalse(Updates.ShowApp(result, "v1.9.1", never, day.AddDays(5)), "Skip: never for that version");
+			Assert.AreEqual(shown.AddDays(1), Updates.NextPrompt(shown));
+		}
+
+		// The popup's record in the settings: the time and the newest shown of each; a held launch changes nothing.
+		[TestMethod]
+		public void PopupRecordsWhatItShowed()
+		{
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			try
+			{
+				AppStartup.PrepareSettings();
+				var settings = Properties.Settings.Default;
+				var result = Result("v1.9.1");
+				result.Current = new Version(1, 9, 0, 1);
+				var morning = DateTime.Now.AddHours(-4);
+
+				Assert.IsTrue(UpdatePrompt.Due(result, true, true, morning), "first time: due");
+				UpdatePrompt.Record(result, true, true, morning);
+				Assert.AreEqual(morning, settings.LastUpdatePrompt);
+				Assert.AreEqual("v1.9.1", settings.LastPromptApp);
+				Assert.AreEqual("7.3", settings.LastPromptData);
+
+				Assert.IsFalse(UpdatePrompt.Due(result, true, true, morning.AddHours(4)), "same updates later the same day: held");
+				Assert.AreEqual(morning, settings.LastUpdatePrompt, "a held launch records nothing");
+
+				var newer = Result("v1.9.2");
+				newer.Current = result.Current;
+				Assert.IsTrue(UpdatePrompt.Due(newer, true, true, morning.AddHours(4)), "a newer release: due at once");
+				UpdatePrompt.Record(newer, true, false, morning.AddHours(4));   // shown for the app only
+				Assert.AreEqual("v1.9.2", settings.LastPromptApp);
+				Assert.AreEqual("7.3", settings.LastPromptData, "data not shown this time: its record stays");
+
+				// Review 2026-12-15: Remind me later through the popup's button at 10:05, then a popup for new game
+				// data at 14:00. The app comes back when its reminder ends (10:05 next day), not at 14:00.
+				var t = morning.AddDays(3);   // "10:00", after everything above
+				var app192 = Result("v1.9.2");
+				app192.Current = result.Current;
+				UpdatePrompt.Record(app192, true, false, t);
+				UpdatePrompt.Act(null, UpdatePromptText.Later, true, false, t.AddMinutes(5), (owner, start) => { });
+				Assert.AreEqual(t.AddMinutes(5) + Updates.Daily, settings.AppRemindAfter, "Later: a day from the click");
+				var data74 = Result("v1.9.2", new Version(7, 4));
+				data74.Current = result.Current;
+				Assert.IsTrue(UpdatePrompt.Due(data74, false, true, t.AddHours(4)), "14:00: newer game data shows (the app is hidden by its reminder)");
+				UpdatePrompt.Record(data74, false, true, t.AddHours(4));
+				Assert.IsFalse(UpdatePrompt.Due(app192, true, false, t.AddDays(1).AddMinutes(4)), "10:04 next day: reminder not over yet");
+				Assert.IsTrue(UpdatePrompt.Due(app192, true, false, t.AddDays(1).AddMinutes(6)), "10:06 next day: the reminder ended, the popup comes back");
+
+				// The held line in the log says since when and until when.
+				var held = Updates.HeldText(t);
+				StringAssert.Contains(held, "held");
+				StringAssert.Contains(held, string.Format("{0:g}", t));
+				StringAssert.Contains(held, string.Format("{0:g}", t + Updates.Daily));
+			}
+			finally
+			{
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+			}
+		}
+
+		// Settings from 1.9.1 or older have one check time and no game data one. The first 1.9.2 launch takes it
+		// over once, so upgrading doesn't add a GitLab request, and app-only checks don't keep moving it.
+		[TestMethod]
+		public async Task UpgradeKeepsTheGameDataDay()
+		{
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			UpdateNotice.Reset();
+			try
+			{
+				AppStartup.PrepareSettings();
+				var settings = Properties.Settings.Default;
+				var unset = new DateTime(1000, 1, 1);
+
+				// A new install: never checked, so the first launch checks game data.
+				Assert.IsTrue(Updates.IsUnset(settings.LastDataCheck));
+				Assert.IsTrue(Updates.IsUnset(settings.LastUpdateCheck));
+
+				var lastCheck = DateTime.Now.AddHours(-2);   // 1.9.1's check earlier today
+				settings.LastUpdateCheck = lastCheck;
+				settings.LastDataCheck = unset;
+				settings.LastUpdateResult = UpdateNotice.Serialize(Result());   // what that check saved (1.7.2 and later)
+				AppStartup.PrepareSettings();   // the first 1.9.2 launch
+				Assert.AreEqual(lastCheck, settings.LastDataCheck, "taken from the last check");
+
+				if (AppStartup.Database == null || AppStartup.Database.TablesMissing)
+					Assert.Inconclusive("the sandbox has no lookup tables; the launch would try to download them");
+				settings.AutoCheckUpdates = true;
+				var first = new Canned();
+				await AppStartup.RunChecksAsync(new CountingWindow(), first);
+				Assert.AreEqual((1, 0), (first.GitHubCalls, first.GitLabCalls), "upgrading adds no GitLab request");
+				AppStartup.PrepareSettings();   // the next launch
+				Assert.AreEqual(lastCheck, settings.LastDataCheck, "the app-only check didn't move game data's day");
+				Assert.AreEqual(lastCheck, Updates.CarriedDataCheck(unset, lastCheck));
+				Assert.AreEqual(lastCheck.AddHours(1), Updates.CarriedDataCheck(lastCheck.AddHours(1), lastCheck), "an own time wins");
 			}
 			finally
 			{
@@ -241,6 +439,16 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("Couldn't reach GitLab (no internet?). Try Check now later.", offline.DataError);
 			Assert.IsFalse(offline.AppNewer || offline.DataNewer);
 			Assert.AreEqual(new Version(7, 2), offline.DataLocal, "what you have is still shown");
+
+			// 1.9.2: an app-only check doesn't ask GitLab; the game data part is the earlier check's, or nothing.
+			var appOnly = new Canned();
+			var carried = await Updates.CheckAsync(appOnly, Now, checkData: false, earlier: offline);
+			Assert.AreEqual((1, 0), (appOnly.GitHubCalls, appOnly.GitLabCalls));
+			Assert.AreEqual(offline.DataError, carried.DataError, "the earlier check's game data error is kept");
+			var none = await Updates.CheckAsync(new Canned(), Now, checkData: false);
+			Assert.IsNull(none.DataRemote);
+			Assert.IsFalse(none.DataNewer, "no earlier check: no game data notice");
+			Assert.IsTrue(none.AppNewer);
 		}
 
 		private static bool Shown(Control control) =>
@@ -267,6 +475,27 @@ namespace InventoryKamera.Tests
 				isolation.RestoreGlobalsAndRemoveOwnSandbox();
 			}
 		}
+
+		// 1.9.2 (your screenshot): the release notes opened highlighted. The window opens on Close, and the notes
+		// stay unselected even when they get focus.
+		[TestMethod]
+		public Task WindowOpensOnCloseWithTheNotesNotSelected() => WithWindow(async (w, s) =>
+		{
+			Assert.AreSame(w.Close_, w.ActiveControl, "the window opens on Close (not Update…, so Enter can't start a download)");
+			await w.RunCheckAsync();
+			Assert.IsTrue(Shown(w.Notes) && w.Notes.Text.Length > 0, "notes shown");
+			Assert.AreSame(w.Close_, w.ActiveControl, "back on Close after a check (greying Close had moved it)");
+			var gotFocus = typeof(Control).GetMethod("OnGotFocus", BindingFlags.NonPublic | BindingFlags.Instance);
+
+			// What happened before: a text box with text selects all of it when it first gets focus.
+			using (var plain = new TextBox { Multiline = true, ReadOnly = true, Text = w.Notes.Text })
+			{
+				gotFocus.Invoke(plain, new object[] { EventArgs.Empty });
+				Assert.AreEqual(plain.Text.Length, plain.SelectionLength, "a plain text box selects all on focus (the bug's cause)");
+			}
+			gotFocus.Invoke(w.Notes, new object[] { EventArgs.Empty });
+			Assert.AreEqual(0, w.Notes.SelectionLength, "the notes stay unselected");
+		}, Result());
 
 		[TestMethod]
 		public Task WindowShowsBothUpdatesAndRemembersChoices() => WithWindow(async (w, s) =>
@@ -507,6 +736,79 @@ namespace InventoryKamera.Tests
 			}
 			finally
 			{
+				UpdateNotice.Reset();
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+			}
+		}
+
+		// 1.9.2 step 3: the switch says "Check when the app starts", and the game data line says when game data
+		// was last checked when that wasn't the app's last check. Both fit at 100 % and 175 %, light and dark.
+		[TestMethod]
+		public void UpdatesWindowWordingFits()
+		{
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			UpdateNotice.Reset();
+			var windowsWas = Theme.WindowsIsDark;
+			Theme.WindowsIsDark = () => false;
+			try
+			{
+				AppStartup.PrepareSettings();
+				var settings = Properties.Settings.Default;
+				settings.Look = (int)Look.Advanced;   // popups follow the theme with Simple and Advanced
+				settings.LastUpdateCheck = Now;
+				settings.LastDataCheck = Now.AddDays(-1);
+				var result = Result();
+				string shots = Environment.GetEnvironmentVariable("IK_THEME_SHOTS");
+				foreach (var theme in new[] { ThemeChoice.Light, ThemeChoice.Dark })
+				{
+					Theme.Set(theme);
+					foreach (int step in new[] { 100, 175 })
+						using (var w = new UpdatesForm(() => Task.FromResult(result), force => Task.FromResult((true, "")), () => Now))
+						{
+							SimpleLookTests.Bind(w);   // makes the controls, as showing the window would
+							w.ShowResult(result);
+							Zoom.Apply(w, step);
+							string where = $"{theme} at {step} %";
+							Assert.AreEqual("Check when the app starts", w.Daily.Text);
+							Assert.AreEqual("7.3 · checked yesterday, 3:12 PM", w.DataNewest.Text, where + ": game data's own check time");
+							Assert.IsTrue(w.Daily.Left >= 0 && w.Daily.Bottom <= w.ClientSize.Height, $"{where}: the switch inside the window");
+							Assert.IsTrue(w.Daily.Right <= w.CheckNow.Left, $"{where}: the switch clear of Check now ({w.Daily.Right} > {w.CheckNow.Left})");
+							Assert.IsTrue(w.Daily.Width >= w.Daily.GetPreferredSize(Size.Empty).Width, $"{where}: the switch's text has room");
+							Assert.IsTrue(TextRenderer.MeasureText(w.DataNewest.Text, w.DataNewest.Font).Width <= w.DataNewest.Width, $"{where}: the game data line fits");
+							Assert.IsTrue(w.DataNewest.Right <= w.DataNewest.Parent.ClientSize.Width, $"{where}: the game data line inside its box");
+							if (!string.IsNullOrEmpty(shots))
+							{
+								System.IO.Directory.CreateDirectory(shots);
+								using (var picture = new Bitmap(w.Width, w.Height))   // the whole window, frame included
+								{
+									w.DrawToBitmap(picture, new Rectangle(Point.Empty, w.Size));
+									picture.Save(System.IO.Path.Combine(shots, $"updates-{theme}-{step}.png"));
+								}
+							}
+						}
+				}
+
+				// After "Download again" (DatabaseManager resets both times): no check time on the game data line.
+				settings.LastDataCheck = DateTime.MinValue;
+				using (var w = new UpdatesForm(() => Task.FromResult(result), force => Task.FromResult((true, "")), () => Now))
+				{
+					SimpleLookTests.Bind(w);
+					w.ShowResult(result);
+					Assert.AreEqual("7.3", w.DataNewest.Text, "game data time reset: the version only");
+				}
+
+				// Same check for both (Check now, or a launch whose game data was due): nothing added.
+				settings.LastDataCheck = Now;
+				Assert.AreEqual("", Updates.DataCheckedText(settings.LastDataCheck, settings.LastUpdateCheck, Now));
+				Assert.AreEqual("", Updates.DataCheckedText(new DateTime(1000, 1, 1), Now, Now), "never: nothing");
+				Assert.AreEqual(" · checked today, 12:14 AM", Updates.DataCheckedText(Now.Date.AddMinutes(14), Now, Now));
+			}
+			finally
+			{
+				Properties.Settings.Default.Theme = (int)ThemeChoice.Light;
+				Theme.Refresh();
+				Theme.WindowsIsDark = windowsWas;
 				UpdateNotice.Reset();
 				isolation.RestoreGlobalsAndRemoveOwnSandbox();
 			}

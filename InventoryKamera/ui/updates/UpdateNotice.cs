@@ -28,15 +28,30 @@ namespace InventoryKamera
 		}
 
 		// Runs a check (the launch check, or Check now), remembers when, and tells the windows.
-		internal static async Task<UpdateResult> CheckNowAsync(IUpdateSource source = null)
+		// checkData false (1.9.2, a launch inside the game data's day): only GitHub is asked; the game data
+		// part is carried over from the saved check.
+		internal static async Task<UpdateResult> CheckNowAsync(IUpdateSource source = null, bool checkData = true)
 		{
-			var result = await Updates.CheckAsync(source ?? new OnlineUpdateSource(), DateTime.Now);
+			source = source ?? new OnlineUpdateSource();
+			var earlier = checkData ? null : Deserialize(Settings.LastUpdateResult, source.Current, source.LocalGameData);
+			if (!checkData && earlier?.DataRemote == null)
+			{
+				// Nothing to carry (no saved check, or its GitLab check failed): ask GitLab after all, rather than
+				// call the game data up to date for a day.
+				Logger.Info("Update check: no game data result saved, checking it too");
+				checkData = true;
+			}
+			var result = await Updates.CheckAsync(source, DateTime.Now, checkData, earlier);
 			Settings.LastUpdateCheck = result.CheckedAt;
+			if (checkData) Settings.LastDataCheck = result.CheckedAt;
 			Settings.LastUpdateResult = Serialize(result);   // the button comes back at the next launch (1.7.2)
 			Settings.Save();
-			Logger.Info("Update check: app {0} (latest {1}{2}), game data {3} (newest {4}{5})",
+			Logger.Info("Update check: app {0} (latest {1}{2}), game data {3} ({4})",
 				result.Current?.ToString(3), result.LatestTag ?? "?", result.AppError == null ? "" : ", " + result.AppError,
-				result.DataLocal?.ToString(2), result.DataRemote?.ToString(2) ?? "?", result.DataError == null ? "" : ", " + result.DataError);
+				result.DataLocal?.ToString(2),
+				checkData ? "newest " + (result.DataRemote?.ToString(2) ?? "?") + (result.DataError == null ? "" : ", " + result.DataError)
+					: string.Format("not checked: last {0:g}, next from {1:g}; newest then {2}", Settings.LastDataCheck,
+						Updates.NextDataCheck(Settings.LastDataCheck, Settings.DataRemindAfter), result.DataRemote?.ToString(2) ?? "?"));
 			Set(result);
 			return result;
 		}

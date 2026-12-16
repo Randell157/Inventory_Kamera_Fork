@@ -74,6 +74,18 @@
     <Setting Name="LastUpdateCheck" Type="System.DateTime" Scope="User">
       <Value Profile="(Default)">1000-01-01</Value>
     </Setting>
+    <Setting Name="LastDataCheck" Type="System.DateTime" Scope="User">
+      <Value Profile="(Default)">1000-01-01</Value>
+    </Setting>
+    <Setting Name="LastUpdatePrompt" Type="System.DateTime" Scope="User">
+      <Value Profile="(Default)">1000-01-01</Value>
+    </Setting>
+    <Setting Name="LastPromptApp" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="LastPromptData" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="RemoteVersion" Type="System.String" Scope="User">
       <Value Profile="(Default)">0.0.0.0</Value>
     </Setting>

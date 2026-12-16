@@ -10,7 +10,8 @@ namespace InventoryKamera
 	// Options → Updates… (1.7, mockup 1A): the app and the game data in one window. Inventory Kamera on top
 	// (your version, the latest release and its notes; Skip this version / Remind me later / Update…), the
 	// game data below (your tables' game version and the newest; Remind me later / Update game data, or
-	// "Download again"); at the bottom when it last checked, "Check once a day by itself", Check now, Close.
+	// "Download again"); at the bottom when it last checked, "Check when the app starts" (1.9.2; was "Check once a day
+	// by itself"), Check now, Close.
 	public sealed class UpdatesForm : Form
 	{
 		private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
@@ -74,6 +75,10 @@ namespace InventoryKamera
 
 			Shown += async (s, e) => { if (Result == null) await RunCheckAsync(); };
 			ShowResult(UpdateNotice.Last);
+			// 1.9.2 (your screenshot): the notes box was the first control that takes focus, and a text box
+			// selects all its text when it gets focus that way, so the notes opened highlighted. The window opens
+			// on Close instead (not Update…, so Enter can't start a download).
+			ActiveControl = Close_;
 		}
 
 		// Opens the window over the open look (not during a scan), at the same zoom. startWith runs once it's
@@ -188,7 +193,7 @@ namespace InventoryKamera
 			LastChecked.SetBounds(10, 448, 170, 18);
 			LastChecked.ForeColor = SystemColors.GrayText;
 			Controls.Add(LastChecked);
-			Daily.Text = "Check once a day by itself";
+			Daily.Text = "Check when the app starts";   // 1.9.2: the app version at every start, game data once a day
 			Daily.AutoSize = true;
 			Daily.Location = new Point(10, 466);
 			Daily.DataBindings.Add(new Binding("Checked", Settings, "AutoCheckUpdates", true, DataSourceUpdateMode.OnPropertyChanged));
@@ -220,6 +225,7 @@ namespace InventoryKamera
 			AppLatest.Text = result?.LatestTag == null ? "" : $"{result.Latest?.ToString(3) ?? result.LatestTag}" + (result.Published == null ? "" : " · released " + Updates.DateText(result.Published));
 			AppLatest.Font = new Font(Font, appNew ? FontStyle.Bold : FontStyle.Regular);
 			Notes.Text = appNew ? result.Notes : "";
+			Notes.Select(0, 0);   // never highlighted, even if it gets focus later (e.g. Check now greyed while focused)
 			Notes.Visible = appNew;
 			Skip.Visible = AppLater.Visible = UpdateApp.Visible = AppHint.Visible = appNew;
 			if (appNew) Hint(UpdateHint, SystemColors.GrayText);
@@ -233,7 +239,8 @@ namespace InventoryKamera
 			DataHave.Text = local == null ? "None yet" : "Genshin Impact " + local.ToString(2);
 			bool dataNew = result != null && result.DataNewer;
 			DataBadge.Visible = dataNew;
-			DataNewest.Text = result?.DataRemote == null ? "" : result.DataRemote.ToString(2);
+			DataNewest.Text = result?.DataRemote == null ? "" : result.DataRemote.ToString(2) +
+				Updates.DataCheckedText(Settings.LastDataCheck, Settings.LastUpdateCheck, now());   // 1.9.2: game data may be from an earlier check
 			DataNewest.Font = new Font(Font, dataNew ? FontStyle.Bold : FontStyle.Regular);
 			DataLater.Visible = UpdateData.Visible = dataNew;
 			DownloadAgain.Visible = result != null && !dataNew && result.DataError == null;
@@ -254,6 +261,8 @@ namespace InventoryKamera
 			Busy = busy;
 			CheckNow.Enabled = Close_.Enabled = UpdateData.Enabled = DataLater.Enabled = DownloadAgain.Enabled = !busy;
 			ControlBox = !busy;
+			// Greying Close while busy moved the focus to the next control (the notes, or the switch); back on Close.
+			if (!busy) ActiveControl = Close_;
 		}
 
 		internal async Task RunCheckAsync()
