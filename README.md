@@ -258,10 +258,6 @@ Inventory Kamera only supports _**English**_ currently. This limitation is due t
 
 Everything this project changed compared to [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera) 1.4.5, the version it started from. The version in brackets is the release that brought it. Exports are still GOOD format, and settings from 1.4.5 carry over. Each release's full notes are on the [releases page](https://github.com/Randell157/Inventory_Kamera_Fork/releases).
 
-### Not released yet
-- `Update game data` now saves the new game version. Before, the new items arrived but the lookup tables kept their old version number, so the app showed "Genshin Impact 7.2" next to "Newest 7.3" and every update said "Already up to date (7.2)". `Download again` already worked. The Updates window now says "Updated to game data 7.3" when only the version number changed.
-- When GitLab's download limit stops `Update game data`, the Updates window now says until when GitLab asked to wait and that your current game data still works for scans. Before, it showed the first-install message ("couldn't download the game data it needs…"), and the line with the time to try again was cut off.
-
 ### Look and feel
 - **Three looks** from a new `View` menu: Simple (the default for new installs), Advanced and Classic (the 1.4.5 window). Switching is instant and remembered. (1.7.0)
 - **Simple** shows what to scan, one line per category with the options in use, `Change` links that open Advanced at that setting, and `Use standard settings`. While scanning it shows progress only. (1.7.0)
@@ -318,6 +314,8 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - A once-a-day check, a blue `⬆ Update to …` button in the menu bar, and a launch popup when something new is found. (1.7.0, 1.7.2)
 - **The app checks for a newer version of itself every time it starts**, with automatic checks on, instead of once a day, so a release published after that day's check is offered at the next start. The game data is still checked once a day. The update popup still comes at most once a day (the blue button stays), unless it has a newer version or newer game data to show than last time. In `Options` → `Updates…`, the switch now reads `Check when the app starts`, and the game data line says when game data was last checked if that wasn't with the app's last check. (1.9.2)
 - The Updates window no longer opens with the release notes highlighted. (1.9.2)
+- `Update game data` now saves the new game version. Before, the new items arrived but the lookup tables kept their old version number, so the app showed "Genshin Impact 7.2" next to "Newest 7.3" and every update said "Already up to date (7.2)". `Download again` already worked. The Updates window now says "Updated to game data 7.3" when only the version number changed. (1.9.3)
+- When GitLab's download limit stops `Update game data`, the Updates window now says until when GitLab asked to wait and that your current game data still works for scans. Before, it showed the first-install message ("couldn't download the game data it needs…"), and the line with the time to try again was cut off. (1.9.3)
 - Updating the lookup tables also refreshes characters already in your lists, and constellation talents come from the game's own skill links. (1.6.0)
 - The first lookup-table download happens after the window opens, with a clear popup on success or failure; `Scan Genshin` waits until the tables are there. (1.6.1)
 - The update check and all links point to this repository. (1.5.0)
