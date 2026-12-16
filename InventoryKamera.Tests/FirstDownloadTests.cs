@@ -96,6 +96,20 @@ namespace InventoryKamera.Tests
                 "the log rounds the same way (it said 6:59 PM while the popup said 7:00 PM)");
         }
 
+        // 1.9.3: an update that hits GitLab's limit says when to try again, and that the current data still works.
+        [TestMethod]
+        public void UpdateWaitMessageSaysWhenAndThatScansStillWork()
+        {
+            var us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            var now = new System.DateTime(2026, 12, 15, 20, 36, 48);
+            Assert.AreEqual("GitLab asked to wait until 9:00 PM before the next download. Your game data (7.2) still works for scans. Try again then.",
+                FirstDownload.UpdateFailTextFor(new System.DateTime(2026, 12, 15, 20, 59, 30), now, us, "7.2"));
+            StringAssert.Contains(FirstDownload.UpdateFailTextFor(new System.DateTime(2026, 12, 16, 0, 30, 0), now, us, "7.2"), "until 12/16/2026 12:30 AM", "another day names the date");
+            Assert.AreEqual(FirstDownload.UpdateFailText, FirstDownload.UpdateFailTextFor(new System.DateTime(2026, 12, 15, 20, 0, 0), now, us, "7.2"), "a time already past");
+            Assert.AreEqual(FirstDownload.UpdateFailText, FirstDownload.UpdateFailTextFor(null, "7.2"), "offline: no time");
+            StringAssert.Contains(FirstDownload.UpdateFailTextFor(new System.DateTime(2026, 12, 15, 20, 59, 30), now, us, "0.0"), "Your game data still works", "an unknown version is left out");
+        }
+
         [TestMethod]
         public void LongStatusesWrapOntoTwoSmallerLines()
         {

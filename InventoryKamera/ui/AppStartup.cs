@@ -200,6 +200,7 @@ namespace InventoryKamera
 			}
 
 			UpdateStatus status;
+			Version before = Database.LocalVersion;
 			DatabaseManager.RetryAfterUtc = null;
 			try { status = await Task.Run(() => Database.UpdateGameData(force)); }
 			catch (Exception ex)
@@ -208,17 +209,20 @@ namespace InventoryKamera
 				status = UpdateStatus.Fail;
 			}
 			if (status == UpdateStatus.Fail)
-				return (false, DatabaseManager.RetryAfterUtc == null
-					? "Couldn't update the game data. The log has the details."
-					: FirstDownload.FailTextFor(DatabaseManager.RetryAfterUtc));
+				return (false, FirstDownload.UpdateFailTextFor(DatabaseManager.RetryAfterUtc, before.ToString(2)));
 
 			Database = new DatabaseManager();   // picks up the new version.txt
 			GenshinProcesor.ReloadData();
 			(LookContext.Current?.Window as ILookWindow)?.LookupTablesReloaded();
 			string version = Database.LocalVersion.ToString(2);
-			Logger.Info("Game data {0}: {1}", status == UpdateStatus.Skipped ? "already up to date" : "updated", version);
-			return (true, status == UpdateStatus.Skipped ? $"✓ Already up to date ({version})." : $"✓ Updated to game data {version}.");
+			bool upToDate = AlreadyUpToDate(status, before, Database.LocalVersion);
+			Logger.Info("Game data {0}: {1}", upToDate ? "already up to date" : "updated", version);
+			return (true, upToDate ? $"✓ Already up to date ({version})." : $"✓ Updated to game data {version}.");
 		}
+
+		// 1.9.3: tables that didn't change still count as an update when the version number moved (7.2 to 7.3).
+		internal static bool AlreadyUpToDate(UpdateStatus status, Version before, Version after) =>
+			status == UpdateStatus.Skipped && after.ToString(2) == before.ToString(2);   // 7.3 and 7.3.0 are the same
 
 		// For the rare download with no look window to tell (tests).
 		private sealed class NoWindow : ILookWindow

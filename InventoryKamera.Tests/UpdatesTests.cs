@@ -798,6 +798,21 @@ namespace InventoryKamera.Tests
 					Assert.AreEqual("7.3", w.DataNewest.Text, "game data time reset: the version only");
 				}
 
+				// 1.9.3: GitLab's "wait" answer to Update game data, in its longest form (another day, two-digit version),
+				// fits the message's two lines at every zoom step, 300 % included.
+				string wait = FirstDownload.UpdateFailTextFor(new DateTime(2026, 12, 16, 12, 30, 0), new DateTime(2026, 12, 15, 20, 36, 0),
+					System.Globalization.CultureInfo.GetCultureInfo("en-US"), "7.10");
+				foreach (int step in new[] { 100, 175, 300 })
+					using (var w = new UpdatesForm(() => Task.FromResult(result), force => Task.FromResult((false, wait)), () => Now))
+					{
+						SimpleLookTests.Bind(w);
+						w.ShowResult(result);
+						Zoom.Apply(w, step);
+						w.DataMessage.Text = wait;
+						var needed = TextRenderer.MeasureText(wait, w.DataMessage.Font, new Size(w.DataMessage.Width, int.MaxValue), TextFormatFlags.WordBreak);
+						Assert.IsTrue(needed.Height <= w.DataMessage.Height, $"at {step} %: the wait message fits ({needed.Height} > {w.DataMessage.Height})");
+					}
+
 				// Same check for both (Check now, or a launch whose game data was due): nothing added.
 				settings.LastDataCheck = Now;
 				Assert.AreEqual("", Updates.DataCheckedText(settings.LastDataCheck, settings.LastUpdateCheck, Now));

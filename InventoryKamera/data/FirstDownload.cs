@@ -43,12 +43,33 @@ namespace InventoryKamera
 			return at < t ? at.AddMinutes(1) : at;
 		}
 
+		private static string When(DateTime retryLocal, DateTime nowLocal, CultureInfo culture)
+		{
+			var at = RoundUpToMinute(retryLocal);
+			return at.ToString(at.Date == nowLocal.Date ? "t" : "g", culture);
+		}
+
+		// 1.9.3: the Updates window's "Update game data" when the tables are already there. The first-download text
+		// above said scans won't work, which isn't so, and its "Try again after" line was cut off in the window's
+		// two-line message. This one fits those two lines.
+		internal const string UpdateFailText = "Couldn't update the game data. The log has the details.";
+
+		internal static string UpdateFailTextFor(DateTime? retryAfterUtc, string localVersion) =>
+			retryAfterUtc == null ? UpdateFailText : UpdateFailTextFor(retryAfterUtc.Value.ToLocalTime(), DateTime.Now, CultureInfo.CurrentCulture, localVersion);
+
+		internal static string UpdateFailTextFor(DateTime retryLocal, DateTime nowLocal, CultureInfo culture, string localVersion)
+		{
+			if (retryLocal <= nowLocal) return UpdateFailText;
+			return $"GitLab asked to wait until {When(retryLocal, nowLocal, culture)} before the next download. " +
+				(string.IsNullOrWhiteSpace(localVersion) || localVersion == "0.0" ? "Your game data" : $"Your game data ({localVersion})") +
+				" still works for scans. Try again then.";
+		}
+
 		// The time is rounded up to the next minute ("7:00 PM"); on another day it includes the date.
 		internal static string FailTextFor(DateTime retryLocal, DateTime nowLocal, CultureInfo culture)
 		{
 			if (retryLocal <= nowLocal) return FailText;
-			var at = RoundUpToMinute(retryLocal);
-			string when = at.ToString(at.Date == nowLocal.Date ? "t" : "g", culture);
+			string when = When(retryLocal, nowLocal, culture);
 			return FailHead +
 				"GitLab limits how much can be downloaded without an account and asked Inventory Kamera to wait. Scans won't work until the data is downloaded.\n\n" +
 				"Try again after " + when + ": Options → Updates.";

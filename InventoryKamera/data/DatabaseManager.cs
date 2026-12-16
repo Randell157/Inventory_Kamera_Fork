@@ -110,10 +110,55 @@ namespace InventoryKamera
             return (Count(CharactersJson), Count(WeaponsJson), Count(ArtifactsJson), Count(MaterialsJson));
         }
 
+        // Tests replace this so nothing asks GitLab. Null means the real commits API.
+        internal static Func<Version> RemoteVersionLookup;
+
+        private Version LookUpRemoteVersion() => RemoteVersionLookup != null ? RemoteVersionLookup() : CheckRemoteVersion();
+
+        private static bool Unknown(Version v) => v == null || v == new Version();
+
+        // 1.9.3: an update that wasn't forced never looked up the newest version, because the Updates window checks
+        // with its own DatabaseManager. So version.txt kept the old number (7.2 with 7.3 tables) and the window kept
+        // offering an update that came back "already up to date". Look it up whenever this instance doesn't know it.
+        // A forced update (first download, Download again) still fails when the lookup does, as before: otherwise a first
+        // download would save version 0.0. An unforced one goes on and keeps the old version.
+        internal void EnsureRemoteVersion(bool force)
+        {
+            if (!force && !Unknown(RemoteVersion)) return;
+            try { RemoteVersion = LookUpRemoteVersion(); }
+            catch (Exception ex)
+            {
+                if (force) throw;
+                Logger.Warn(ex, "Couldn't look up the newest game version");
+                RemoteVersion = null;
+            }
+            if (force && Unknown(RemoteVersion))
+                throw new InvalidOperationException("Could not get the newest game version.");
+        }
+
+        // Writes the newest version to version.txt. Returns false, leaving the old number, when it isn't known
+        // or is older than the saved one (the lookup takes the first version-like commit title).
+        internal bool SaveRemoteVersion()
+        {
+            if (Unknown(RemoteVersion))
+            {
+                Logger.Warn("The newest game version is unknown, so version.txt stays at {0}", LocalVersion);
+                return false;
+            }
+            if (RemoteVersion.CompareTo(LocalVersion) < 0)
+            {
+                Logger.Warn("The game version found ({0}) is older than the saved one, so version.txt stays at {1}", RemoteVersion, LocalVersion);
+                return false;
+            }
+            LocalVersion = RemoteVersion;
+            File.WriteAllText(ListsDir + NewVersion, LocalVersion.ToString());
+            return true;
+        }
+
         public bool UpdateAvailable()
         {
             Logger.Info("Checking for newer game data...");
-            RemoteVersion = CheckRemoteVersion();
+            RemoteVersion = LookUpRemoteVersion();
             return RemoteVersion == null
                 ? throw new NullReferenceException("Could not get current Genshin version.")
                 : RemoteVersion.CompareTo(LocalVersion) > 0;
@@ -213,8 +258,8 @@ namespace InventoryKamera
                     Logger.Info("Forcing update for game data");
                     Properties.Settings.Default.LastUpdateCheck = DateTime.MinValue;
                     Properties.Settings.Default.LastDataCheck = DateTime.MinValue;   // 1.9.2: game data has its own day
-                    RemoteVersion = CheckRemoteVersion();
                 }
+                EnsureRemoteVersion(force);
 
                 var lists = Enum.GetValues(typeof(ListType)).Cast<ListType>().ToList();
 
@@ -245,14 +290,7 @@ namespace InventoryKamera
                 });
 
                 if (overallStatus != UpdateStatus.Fail)
-                {
-
-                    if (RemoteVersion != new Version())
-                    {
-                        LocalVersion = RemoteVersion;
-                        File.WriteAllText(ListsDir + NewVersion, LocalVersion.ToString());
-                    }
-                }
+                    SaveRemoteVersion();
                 else
                     Logger.Error($"Could not update all information for version {RemoteVersion}");
 
