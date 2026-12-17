@@ -197,7 +197,8 @@ namespace InventoryKamera
 				Logger.Info("Scanning weapons...");
 				ForegroundGuard.Section = "the weapon scan";
 				// Get Weapons
-				if (OpenTabOrReport(InventoryPage.Weapons, "Weapons"))
+				bool opened = OpenTabOrReport(InventoryPage.Weapons, "Weapons");
+				if (opened)
 				try
 				{
                     weaponScraper.ScanWeapons();
@@ -208,7 +209,7 @@ namespace InventoryKamera
 				{
 					UserInterface.AddError(ex.Message + "\n" + ex.StackTrace);
 				}
-				Navigation.MainMenuScreen();
+				if (opened) Navigation.MainMenuScreen();   // a skipped tab already went to the Paimon menu
 				Logger.Info(weaponScraper.CardSettleSummary("weapons"));
 				Logger.Info("Done scanning weapons");
 			}
@@ -219,7 +220,8 @@ namespace InventoryKamera
 				ForegroundGuard.Section = "the artifact scan";
 
 				// Get Artifacts
-				if (OpenTabOrReport(InventoryPage.Artifacts, "Artifacts"))
+				bool opened = OpenTabOrReport(InventoryPage.Artifacts, "Artifacts");
+				if (opened)
 				try
 				{
 					artifactScraper.ScanArtifacts();
@@ -230,7 +232,7 @@ namespace InventoryKamera
 				{
 					UserInterface.AddError(ex.Message + "\n" + ex.StackTrace);
 				}
-				Navigation.MainMenuScreen();
+				if (opened) Navigation.MainMenuScreen();   // a skipped tab already went to the Paimon menu
 				Logger.Info(artifactScraper.CardSettleSummary("artifacts"));
 				Logger.Info("Done scanning artifacts");
 			}
@@ -301,7 +303,8 @@ namespace InventoryKamera
 				ForegroundGuard.Section = "the character development item scan";
 				// Get Materials
 				HashSet<Material> devItems = new HashSet<Material>();
-				if (OpenTabOrReport(InventoryPage.CharacterDevelopmentItems, "Character Development Items"))
+				bool opened = OpenTabOrReport(InventoryPage.CharacterDevelopmentItems, "Character Development Items");
+				if (opened)
 				try
 				{
 					materialScraper.SetInventoryPage(InventoryPage.CharacterDevelopmentItems);
@@ -313,7 +316,7 @@ namespace InventoryKamera
 				{
 					UserInterface.AddError(ex.Message + "\n" + ex.StackTrace);
 				}
-				Navigation.MainMenuScreen();
+				if (opened) Navigation.MainMenuScreen();   // a skipped tab already went to the Paimon menu
 				Logger.Info("Done scanning character development materials");
 			}
 
@@ -324,7 +327,8 @@ namespace InventoryKamera
 				ForegroundGuard.Section = "the material scan";
 				// Get Materials
 				HashSet<Material> materials = new HashSet<Material>();
-				if (OpenTabOrReport(InventoryPage.Materials, "Materials"))
+				bool opened = OpenTabOrReport(InventoryPage.Materials, "Materials");
+				if (opened)
 				try
 				{
 					materialScraper.SetInventoryPage(InventoryPage.Materials);
@@ -336,7 +340,7 @@ namespace InventoryKamera
 				{
 					UserInterface.AddError(ex.Message + "\n" + ex.StackTrace);
 				}
-				Navigation.MainMenuScreen();
+				if (opened) Navigation.MainMenuScreen();   // a skipped tab already went to the Paimon menu
 				Logger.Info("Done scanning materials");
 			}
 
@@ -368,10 +372,20 @@ namespace InventoryKamera
 		/// Opens an inventory tab and confirms it by name. If the tab can't be confirmed, reports an error
 		/// and returns false so the caller skips that section instead of scanning the wrong tab.
 		/// </summary>
-		private static bool OpenTabOrReport(InventoryPage page, string tabName)
+		private static bool OpenTabOrReport(InventoryPage page, string tabName) =>
+			OpenTabOrReport(page, tabName, Navigation.OpenInventoryTab, Navigation.BackToPaimonMenu, UserInterface.AddError);
+
+		/// <summary>
+		/// 1.9.5 (live test 16 Dec 2026): a tab that never appeared left the game wherever the last try left it (the
+		/// open world), and the section's usual double Esc then opened and closed the menu again, so the next section
+		/// started from the wrong screen. Now a skipped tab first goes back to the Paimon menu, then says so, and the
+		/// caller skips its double Esc. Separated for testing.
+		/// </summary>
+		internal static bool OpenTabOrReport(InventoryPage page, string tabName, Func<InventoryPage, bool> open, Action backToMenu, Action<string> report)
 		{
-			if (Navigation.OpenInventoryTab(page)) return true;
-			UserInterface.AddError($"Couldn't switch to the {tabName} tab, so it was skipped. See logging\\tab-check-failed-{page}.png");
+			if (open(page)) return true;
+			backToMenu();
+			report($"Couldn't switch to the {tabName} tab, so it was skipped. See logging\\tab-check-failed-{page}.png");
 			return false;
 		}
 

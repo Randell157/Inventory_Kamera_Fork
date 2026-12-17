@@ -145,11 +145,145 @@ namespace InventoryKamera.Tests
             }, statuses);
         }
 
+        // 1.9.5, live test 16 Dec 2026: after five failed tries the game was left in the open world, and the
+        // section's double Esc opened and closed the menu again. Now: back to the menu first, then the error.
+        [TestMethod]
+        public void ASkippedTabGoesBackToThePaimonMenuBeforeSayingSo()
+        {
+            var steps = new List<string>();
+            bool opened = global::InventoryKamera.InventoryKamera.OpenTabOrReport(InventoryPage.Weapons, "Weapons",
+                page => { steps.Add("open " + page); return false; }, () => steps.Add("back to menu"), error => steps.Add(error));
+
+            Assert.IsFalse(opened, "the caller then skips the scan and its double Esc");
+            CollectionAssert.AreEqual(new[]
+            {
+                "open Weapons",
+                "back to menu",
+                "Couldn't switch to the Weapons tab, so it was skipped. See logging\\tab-check-failed-Weapons.png",
+            }, steps);
+        }
+
+        [TestMethod]
+        public void AnOpenedTabNeitherGoesBackNorReports()
+        {
+            var steps = new List<string>();
+            Assert.IsTrue(global::InventoryKamera.InventoryKamera.OpenTabOrReport(InventoryPage.Materials, "Materials",
+                page => true, () => steps.Add("back to menu"), error => steps.Add(error)));
+            Assert.AreEqual(0, steps.Count, string.Join(" | ", steps));
+        }
+
+        // 1.9.5, live test 16 Dec 2026 (wrong Inventory Key): every try clicked the tab button in the open world,
+        // where a click is a normal attack. The tab is now clicked only while the inventory is showing.
+        [TestMethod]
+        public void NoClickWhileTheInventoryIsNotShowing()
+        {
+            int clicks = 0, reopens = 0;
+            var beforeRetry = Navigation.BeforeRetry(InventoryPage.Weapons, wait => { }, () => reopens++, status => { });
+
+            bool ok = Navigation.SelectInventoryTab(InventoryPage.Weapons, () => clicks++, () => "", beforeRetry, inventoryShowing: () => false);
+
+            Assert.IsFalse(ok);
+            Assert.AreEqual(0, clicks, "nothing clicked in the game world");
+            Assert.AreEqual(1, reopens, "still opened again once after two tries");
+        }
+
+        [TestMethod]
+        public void AnInventoryThatAppearsLateIsClickedOnceItShows()
+        {
+            int clicks = 0, checks = 0;
+            var waits = new List<int>();
+
+            // Still opening at the first try, showing (on another tab) from the second.
+            bool ok = Navigation.SelectInventoryTab(InventoryPage.Weapons, () => clicks++,
+                () => clicks > 0 ? "Weapons" : "", waits.Add, inventoryShowing: () => ++checks >= 2);
+
+            Assert.IsTrue(ok);
+            Assert.AreEqual(1, clicks, "one click, once the inventory showed");
+            CollectionAssert.AreEqual(new[] { 1 }, waits, "one wait while it was opening");
+        }
+
+        [DataTestMethod]
+        [DataRow("tab-weapons-1920x1080.png", true)]
+        [DataRow("tab-artifacts-1920x1080.png", true)]
+        [DataRow("tab-materials-1920x1080.png", true)]
+        [DataRow("tab-chardev-1920x1080.png", true)]
+        [DataRow("open-world-blue-stone-1920x1080.jpg", false)]
+        [DataRow("paimon-menu-1920x1080.jpg", false)]
+        [DataRow("paimon-menu-scrolled-character-archive-1920x1080.png", false)]
+        [DataRow("archive-vesna-1920x1080.jpg", false)]
+        [DataRow("wish-event-banner-zibai-1920x1080.jpg", false)]
+        [DataRow("wish-standard-banner-136-primogems-1920x1080.jpg", false)]
+        [DataRow("shop-recommended-welkin-1920x1080.png", false)]
+        [DataRow("character-screen-kazuha-1920x1080.png", false)]
+        [DataRow("character-attributes-ganyu-1920x1080.png", false)]
+        [DataRow("talents-zhongli-1920x1080.png", false)]
+        [DataRow("constellation-collei-c6-1920x1080.png", false)]
+        [DataRow("constellation-dehya-c3-1920x1080.png", false)]
+        public void TheInventoryIsToldApartByItsKeyHints(string file, bool showing)
+        {
+            var folder = Environment.GetEnvironmentVariable("IK_TEST_IMAGES");
+            if (string.IsNullOrWhiteSpace(folder)) Assert.Inconclusive("IK_TEST_IMAGES is not set; real screenshots skipped.");
+            var path = Path.Combine(folder, file);
+            if (!File.Exists(path)) Assert.Inconclusive("Missing " + path);
+            using (var window = new Bitmap(path))
+                Assert.AreEqual(showing, Navigation.InventoryShowing(window), file);
+        }
+
+        // Review: a darker picture (game brightness, HDR) must not hide the key hints, or no tab would be clicked.
+        [DataTestMethod]
+        [DataRow("tab-weapons-1920x1080.png")]
+        [DataRow("tab-materials-1920x1080.png")]
+        public void ADarkerInventoryStillCounts(string file)
+        {
+            var folder = Environment.GetEnvironmentVariable("IK_TEST_IMAGES");
+            if (string.IsNullOrWhiteSpace(folder)) Assert.Inconclusive("IK_TEST_IMAGES is not set; real screenshots skipped.");
+            var path = Path.Combine(folder, file);
+            if (!File.Exists(path)) Assert.Inconclusive("Missing " + path);
+            using (var window = new Bitmap(path))
+            using (var darker = new Bitmap(window.Width, window.Height))
+            {
+                var dim = new System.Drawing.Imaging.ColorMatrix { Matrix00 = 0.7f, Matrix11 = 0.7f, Matrix22 = 0.7f };
+                using (var attributes = new System.Drawing.Imaging.ImageAttributes())
+                using (var g = Graphics.FromImage(darker))
+                {
+                    attributes.SetColorMatrix(dim);
+                    g.DrawImage(window, new Rectangle(0, 0, window.Width, window.Height), 0, 0, window.Width, window.Height, GraphicsUnit.Pixel, attributes);
+                }
+                Assert.IsTrue(Navigation.InventoryShowing(darker), file + " at 70 % brightness");
+            }
+        }
+
+        [TestMethod]
+        public void AHeaderNamingATabCountsAsTheInventoryShowing()
+        {
+            // The key-box check misjudges this screen, but the first read names another inventory tab.
+            int clicks = 0;
+            var headers = new[] { "Materials", "Weapons" };
+            int reads = 0;
+            bool ok = Navigation.SelectInventoryTab(InventoryPage.Weapons, () => clicks++,
+                () => headers[Math.Min(reads++, 1)], w => { }, inventoryShowing: () => false);
+            Assert.IsTrue(ok);
+            Assert.AreEqual(1, clicks, "clicked on try 2, after the header proved the inventory open");
+        }
+
+        [TestMethod]
+        public void ScreensNotMeasuredKeepClickingAsBefore()
+        {
+            using (var wide = new Bitmap(2560, 1080))   // 21:9, never measured
+                Assert.IsTrue(Navigation.InventoryShowing(wide));
+            using (var nearly = new Bitmap(1366, 768))  // almost 16:9, but not to GetAspectRatio
+                Assert.IsTrue(Navigation.InventoryShowing(nearly));
+            using (var blank = new Bitmap(1920, 1080))
+                Assert.IsFalse(Navigation.InventoryShowing(blank), "16:9 without the key hints");
+        }
+
         // ---- Real screenshots ----------------------------------------------------------------
         // Full-window captures from a real scan (account data, so not in the repo). Set IK_TEST_IMAGES
         // to the folder that holds them; otherwise these report Inconclusive (skipped).
 
         [DataTestMethod]
+        [DataRow("tab-weapons-1920x1080.png", InventoryPage.Weapons)]
+        [DataRow("tab-artifacts-1920x1080.png", InventoryPage.Artifacts)]
         [DataRow("tab-materials-1920x1080.png", InventoryPage.Materials)]
         [DataRow("tab-chardev-1920x1080.png", InventoryPage.CharacterDevelopmentItems)]
         public void RealScreenshotIsRecognisedAsItsTab(string file, InventoryPage expected)

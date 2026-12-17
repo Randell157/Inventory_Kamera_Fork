@@ -219,7 +219,7 @@ namespace InventoryKamera
 			// Retry waits are fixed real time (1 s, 2 s, ...) so they don't shrink at the Fast delay setting.
 			var beforeRetry = BeforeRetry(page, attempt => Wait(attempt * 1000), ReopenInventory,
 				status => { retried = true; UserInterface.SetProgramStatus(status, UserInterface.PreparingColor); });
-			bool confirmed = SelectInventoryTab(page, () => ClickInventoryTab(page), ReadInventoryHeader, beforeRetry);
+			bool confirmed = SelectInventoryTab(page, () => ClickInventoryTab(page), ReadInventoryHeader, beforeRetry, inventoryShowing: InventoryShowingNow);
 			if (retried) UserInterface.SetProgramStatus("Scanning");
 			if (!confirmed)
 			{
@@ -280,13 +280,84 @@ namespace InventoryKamera
 			InventoryScreen();
 		}
 
-		/// <summary>Click, read the tab name, and retry with growing waits. Separated from the game for testing.</summary>
-		internal static bool SelectInventoryTab(InventoryPage page, Action clickTab, Func<string> readHeader, Action<int> waitBeforeRetry, int attempts = TabAttempts)
+		/// <summary>
+		/// After a skipped tab: back to the Paimon menu, checked on 16:9 (from the inventory or the open world).
+		/// Other screen shapes keep the old double Esc, since the menu check was measured on 16:9 only.
+		/// </summary>
+		internal static void BackToPaimonMenu()
 		{
+			if (GetAspectRatio() == new Size(16, 9))
+				ArchiveWalker.EnsurePaimonMenu(ArchiveWalker.Live(), "Skipped tab", "tab-skipped-no-menu");
+			else
+				MainMenuScreen();
+		}
+
+		// 1.9.5 (live test 16 Dec 2026, wrong Inventory Key): every try clicked the tab button although the inventory
+		// never opened, and in the open world a click is a normal attack. Every inventory tab shows the white Q and E
+		// key hints at the same spots in its tab bar (measured on the Weapons, Artifacts, Character Development Items
+		// and Materials tabs at 1920x1080); character screens show them elsewhere, the world and menus not at all.
+		internal static readonly Rectangle[] InventoryKeyBoxes = { Rectangle.FromLTRB(494, 35, 526, 61), Rectangle.FromLTRB(1394, 35, 1426, 61) };
+
+		// Light grey or white. The boxes measure 196+ (most 255) on the four tab screenshots, and just outside them
+		// at most 41, so the bar sits far below white: a darker picture (game brightness, HDR) must not hide them.
+		private static bool IsKeyBoxWhite(Color c)
+		{
+			int min = Math.Min(c.R, Math.Min(c.G, c.B)), max = Math.Max(c.R, Math.Max(c.G, c.B));
+			return min >= 140 && max - min <= 40;
+		}
+
+		private static double WhiteShare(Bitmap screen, Rectangle r)
+		{
+			r.Intersect(new Rectangle(Point.Empty, screen.Size));
+			if (r.Width <= 0 || r.Height <= 0) return 0;
+			int white = 0;
+			for (int y = r.Top; y < r.Bottom; y++)
+				for (int x = r.Left; x < r.Right; x++)
+					if (IsKeyBoxWhite(screen.GetPixel(x, y))) white++;
+			return white / (double)(r.Width * r.Height);
+		}
+
+		/// <summary>
+		/// True when the inventory is showing: both key boxes white inside and not just outside (so a white area or
+		/// a key hint somewhere else doesn't count). Other screen shapes than 16:9 weren't measured: there it says
+		/// true, and tabs are clicked as before.
+		/// </summary>
+		internal static bool InventoryShowing(Bitmap screen)
+		{
+			// Exactly 16:9, like GetAspectRatio (1366x768 isn't): elsewhere the boxes weren't measured.
+			if (screen.Height == 0 || screen.Width * 9 != screen.Height * 16) return true;
+			double s = screen.Height / 1080.0;
+			int S(int v) => (int)Math.Round(v * s);
+			foreach (var box in InventoryKeyBoxes)
+			{
+				var inside = Rectangle.FromLTRB(S(box.Left + 3), S(box.Top + 3), S(box.Right - 3), S(box.Bottom - 3));
+				var left = Rectangle.FromLTRB(S(box.Left - 8), S(box.Top + 3), S(box.Left - 3), S(box.Bottom - 3));
+				var right = Rectangle.FromLTRB(S(box.Right + 3), S(box.Top + 3), S(box.Right + 8), S(box.Bottom - 3));
+				if (WhiteShare(screen, inside) < 0.55 || WhiteShare(screen, left) > 0.15 || WhiteShare(screen, right) > 0.15) return false;
+			}
+			return true;
+		}
+
+		private static bool InventoryShowingNow()
+		{
+			using (var window = CaptureWindow()) return InventoryShowing(window);
+		}
+
+		/// <summary>
+		/// Click, read the tab name, and retry with growing waits. The tab is only clicked while the inventory is
+		/// showing (<paramref name="inventoryShowing"/>; null: always). Separated from the game for testing.
+		/// </summary>
+		internal static bool SelectInventoryTab(InventoryPage page, Action clickTab, Func<string> readHeader, Action<int> waitBeforeRetry, int attempts = TabAttempts, Func<bool> inventoryShowing = null)
+		{
+			// A header that named an inventory tab on the last try proves the inventory is open, whatever the key-box
+			// check says (a safety net, so the scan never stops clicking on a screen the check misjudges).
+			bool headerNamedATab = false;
 			for (int attempt = 1; attempt <= attempts; attempt++)
 			{
-				clickTab();
+				if (inventoryShowing == null || headerNamedATab || inventoryShowing()) clickTab();
+				else Logger.Warn("Inventory tab check {0}/{1}: the inventory isn't showing, so no click (it could hit the game world)", attempt, attempts);
 				string header = readHeader() ?? string.Empty;
+				headerNamedATab = TabNames.Keys.Any(tab => HeaderShowsTab(header, tab));
 				if (HeaderShowsTab(header, page))
 				{
 					Logger.Info("Inventory tab {0} confirmed (try {1})", page, attempt);
