@@ -11,7 +11,7 @@ This scanner exports in `.GOOD`, a JSON-based exporting format, which allows you
 ## Download
 [LATEST DOWNLOAD HERE](https://github.com/Randell157/Inventory_Kamera_Fork/releases/latest) <- CLICK ME NOT THE "CODE" BUTTON NEAR THE TOP OF THIS PAGE
 
-**Tested with Genshin Impact 7.2** (Inventory Kamera 1.9.0, December 2026): a full scan of weapons, artifacts, characters, character development items, materials, and primogems and fates at 1920×1080, plus the characters' obtain dates, and the export loaded into Genshin Optimizer.
+**Tested with Genshin Impact 7.3** (Inventory Kamera 1.9.4, December 2026): a full scan of weapons, artifacts, characters, character development items and materials at 1920×1080, plus the characters' obtain dates, and the export loaded into Genshin Optimizer. Genshin Optimizer didn't know the new 7.3 character Anastasya yet, so it skipped her; everything else loaded.
 
 ## DISCORD
 The Discord server of the original Inventory Kamera project (not run by this fork): https://discord.gg/zh56aVWe3U
@@ -257,6 +257,12 @@ Inventory Kamera only supports _**English**_ currently. This limitation is due t
 ## Changes since taiwenlee's 1.4.5
 
 Everything this project changed compared to [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera) 1.4.5, the version it started from. The version in brackets is the release that brought it. Exports are still GOOD format, and settings from 1.4.5 carry over. Each release's full notes are on the [releases page](https://github.com/Randell157/Inventory_Kamera_Fork/releases).
+
+### Not released yet
+- A scan started in the open world now opens the Paimon menu first. Before, blue-grey stone on screen could be taken for the menu's tiles; the scan then skipped opening the menu, read the Traveler's name from the wrong screen and never reached the inventory.
+- When an inventory tab doesn't appear, the status line says so ("Finding Weapons tab, try 2 of 5…") instead of "Scanning", and after two failed tries the scan opens the inventory again from the Paimon menu.
+- Starting a new scan a few seconds after the last one no longer leaves empty `old-…` folders in `logging`.
+- Inventory Kamera no longer crashes when it's started from another folder (for example from a command line or a shortcut whose "Start in" folder is somewhere else). It now always uses its own folder for its OCR data, lookup tables, default export folder and the scan's screenshots in `logging`; before, it looked for them in the folder it was started from.
 
 ### Look and feel
 - **Three looks** from a new `View` menu: Simple (the default for new installs), Advanced and Classic (the 1.4.5 window). Switching is instant and remembered. (1.7.0)

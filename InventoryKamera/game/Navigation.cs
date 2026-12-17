@@ -215,8 +215,12 @@ namespace InventoryKamera
 		public static bool OpenInventoryTab(InventoryPage page)
 		{
 			InventoryScreen();
+			bool retried = false;
 			// Retry waits are fixed real time (1 s, 2 s, ...) so they don't shrink at the Fast delay setting.
-			bool confirmed = SelectInventoryTab(page, () => ClickInventoryTab(page), ReadInventoryHeader, attempt => Wait(attempt * 1000));
+			var beforeRetry = BeforeRetry(page, attempt => Wait(attempt * 1000), ReopenInventory,
+				status => { retried = true; UserInterface.SetProgramStatus(status, UserInterface.PreparingColor); });
+			bool confirmed = SelectInventoryTab(page, () => ClickInventoryTab(page), ReadInventoryHeader, beforeRetry);
+			if (retried) UserInterface.SetProgramStatus("Scanning");
 			if (!confirmed)
 			{
 				try
@@ -228,6 +232,52 @@ namespace InventoryKamera
 				catch (Exception ex) { Logger.Warn(ex, "Could not save the tab check screenshot"); }
 			}
 			return confirmed;
+		}
+
+		// 1.9.5 (live scan 16 Dec 2026): started in the open world, the scan thought the menu was showing, so Esc
+		// opened the menu and B did nothing; five clicks on a tab that wasn't there followed, with "Scanning" on
+		// screen. After this many failed tries the inventory is opened again from the Paimon menu.
+		internal const int ReopenAfterTry = 2;
+
+		// Short, because the status line has two lines of 148 px at 11 pt (UserInterface.FitStatus).
+		internal static string TabTitle(InventoryPage page)
+		{
+			switch (page)
+			{
+				case InventoryPage.Weapons: return "Weapons";
+				case InventoryPage.Artifacts: return "Artifacts";
+				case InventoryPage.CharacterDevelopmentItems: return "Development Items";
+				case InventoryPage.Materials: return "Materials";
+				default: return page.ToString();
+			}
+		}
+
+		/// <summary>Shown while the tab is retried, so the retries don't look like the app is stuck.</summary>
+		internal static string RetryStatus(InventoryPage page, int nextTry, int attempts = TabAttempts) =>
+			$"Finding {TabTitle(page)} tab, try {nextTry} of {attempts}…";
+
+		/// <summary>
+		/// What happens between two tries of <see cref="SelectInventoryTab"/>: say which try comes next, open the
+		/// inventory again after <see cref="ReopenAfterTry"/> failed tries, then wait. Separated for testing.
+		/// </summary>
+		internal static Action<int> BeforeRetry(InventoryPage page, Action<int> wait, Action reopen, Action<string> setStatus, int attempts = TabAttempts)
+		{
+			return attempt =>
+			{
+				setStatus(RetryStatus(page, attempt + 1, attempts));
+				if (attempt == ReopenAfterTry) reopen();
+				wait(attempt);
+			};
+		}
+
+		// From the inventory (wrong tab) or the open world, EnsurePaimonMenu ends on the menu; Esc then B opens
+		// the inventory from there. The menu check was measured on 16:9 only, so other shapes just press Esc, B.
+		private static void ReopenInventory()
+		{
+			Logger.Info("Opening the inventory again from the Paimon menu");
+			if (GetAspectRatio() == new Size(16, 9))
+				ArchiveWalker.EnsurePaimonMenu(ArchiveWalker.Live(), "Tab check", "tab-check-no-menu");
+			InventoryScreen();
 		}
 
 		/// <summary>Click, read the tab name, and retry with growing waits. Separated from the game for testing.</summary>

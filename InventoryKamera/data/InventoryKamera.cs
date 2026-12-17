@@ -112,18 +112,27 @@ namespace InventoryKamera
 
 			return Task.Run(() =>
 			{
-				int oldFiles = 0;
-				foreach (string folder in old)
+				// 1.9.5: one deletion at a time. Two scans started seconds apart both listed the same old folders and
+				// deleted them at once (live scan 16 Dec 2026): "access denied", empty folders left behind, and both
+				// logged the same 25,772 files. Now the later one waits, then skips what the earlier one removed.
+				lock (CleanupLock)
 				{
-					try { oldFiles += Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count(); }
-					catch (Exception) { }
-					try { Directory.Delete(folder, true); }
-					catch (Exception ex) { Logger.Debug("Old screenshots in {0} not fully deleted: {1}", folder, ex.Message); }
+					int oldFiles = 0;
+					foreach (string folder in old)
+					{
+						if (!Directory.Exists(folder)) continue;
+						try { oldFiles += Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count(); }
+						catch (Exception) { }
+						try { Directory.Delete(folder, true); }
+						catch (Exception ex) { Logger.Debug("Old screenshots in {0} not fully deleted: {1}", folder, ex.Message); }
+					}
+					Logger.Info("Cleared previous screenshots ({0} files)", oldFiles);
+					return oldFiles;
 				}
-				Logger.Info("Cleared previous screenshots ({0} files)", oldFiles);
-				return oldFiles;
 			});
 		}
+
+		private static readonly object CleanupLock = new object();
 
 		private static void DeleteContents(string folder)
 		{

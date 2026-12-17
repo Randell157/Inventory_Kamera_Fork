@@ -104,6 +104,47 @@ namespace InventoryKamera.Tests
             CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, waits, "waits grow and there is none after the last try");
         }
 
+        // 1.9.5, live scan 16 Dec 2026: started in the open world, the inventory never opened and the tab was
+        // clicked five times under "Scanning". Now each retry is named on screen, and after two failed tries the
+        // inventory is opened again from the Paimon menu.
+        [TestMethod]
+        public void InventoryThatDidNotOpenIsOpenedAgainAfterTwoTries()
+        {
+            bool open = false;
+            var steps = new List<string>();
+            var beforeRetry = Navigation.BeforeRetry(InventoryPage.Weapons,
+                wait => steps.Add("wait " + wait), () => { steps.Add("reopen"); open = true; }, status => steps.Add(status));
+
+            bool ok = Navigation.SelectInventoryTab(InventoryPage.Weapons,
+                () => steps.Add("click"), () => open ? "Weapons" : "", beforeRetry);
+
+            Assert.IsTrue(ok);
+            CollectionAssert.AreEqual(new[]
+            {
+                "click",
+                "Finding Weapons tab, try 2 of 5…", "wait 1", "click",
+                "Finding Weapons tab, try 3 of 5…", "reopen", "wait 2", "click",
+            }, steps, string.Join(" | ", steps));
+        }
+
+        [TestMethod]
+        public void TabNotFoundRetriesShowEachTryAndReopenOnce()
+        {
+            var statuses = new List<string>();
+            int reopens = 0;
+            var beforeRetry = Navigation.BeforeRetry(InventoryPage.CharacterDevelopmentItems, wait => { }, () => reopens++, statuses.Add);
+
+            Assert.IsFalse(Navigation.SelectInventoryTab(InventoryPage.CharacterDevelopmentItems, () => { }, () => "", beforeRetry));
+            Assert.AreEqual(1, reopens, "opened again once, not before every try");
+            CollectionAssert.AreEqual(new[]
+            {
+                "Finding Development Items tab, try 2 of 5…",
+                "Finding Development Items tab, try 3 of 5…",
+                "Finding Development Items tab, try 4 of 5…",
+                "Finding Development Items tab, try 5 of 5…",
+            }, statuses);
+        }
+
         // ---- Real screenshots ----------------------------------------------------------------
         // Full-window captures from a real scan (account data, so not in the repo). Set IK_TEST_IMAGES
         // to the folder that holds them; otherwise these report Inconclusive (skipped).

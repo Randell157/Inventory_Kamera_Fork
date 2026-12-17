@@ -202,7 +202,28 @@ namespace InventoryKamera
 		{
 			if (IsArchiveOpen(screen)) return Place.Archive;
 			using (var p = new Pixels(screen))
-				return MenuTiles(p).Count >= 4 ? Place.Menu : Place.Other;
+				return LooksLikeMenuGrid(MenuTiles(p), screen.Size) ? Place.Menu : Place.Other;
+		}
+
+		/// <summary>
+		/// 1.9.5: true when the slate blocks form the menu's grid: at least 2 rows where 3 or more of the 4 columns
+		/// have a tile-sized block starting at the same height. Counting blocks alone (4 or more) passed in the open
+		/// world (live scan 16 Dec 2026: blue-grey stone gave 5 blocks at random heights) and on the shop's Welkin
+		/// page (6), so the scan skipped opening the menu and never reached the inventory. Real menus give
+		/// 17-18 blocks, 107-141 px tall, in rows across all 4 columns.
+		/// </summary>
+		internal static bool LooksLikeMenuGrid(List<Rectangle> tiles, Size size)
+		{
+			int minHeight = SY(95, size), maxHeight = SY(155, size), sameRow = SY(12, size);
+			var sized = tiles.Where(t => t.Height >= minHeight && t.Height <= maxHeight).ToList();
+			var rowTops = new List<int>();
+			foreach (var tile in sized.OrderBy(t => t.Top))
+			{
+				if (rowTops.Any(top => Math.Abs(top - tile.Top) <= sameRow)) continue;
+				int columns = sized.Where(t => Math.Abs(t.Top - tile.Top) <= sameRow).Select(t => t.Left).Distinct().Count();
+				if (columns >= 3) rowTops.Add(tile.Top);
+			}
+			return rowTops.Count >= 2;
 		}
 
 		private static Place Where(Game game)

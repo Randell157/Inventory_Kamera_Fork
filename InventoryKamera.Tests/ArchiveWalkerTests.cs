@@ -32,7 +32,9 @@ namespace InventoryKamera.Tests
 			Menu = "paimon-menu-1920x1080.jpg",
 			// 1.9.0 full scan, 14 Dec 2026: the menu's new layout puts the tile in the first column, where its picture
 			// spoils the label read (failed both before and after scrolling; this is after).
-			ScrolledMenu = "paimon-menu-scrolled-character-archive-1920x1080.png";
+			ScrolledMenu = "paimon-menu-scrolled-character-archive-1920x1080.png",
+			// 1.9.5: the open world the scan was started from on 16 Dec 2026; its blue-grey stone looked like menu tiles.
+			OpenWorld = "open-world-blue-stone-1920x1080.jpg";
 
 		private static void WithCharacters(Action test)
 		{
@@ -189,6 +191,7 @@ namespace InventoryKamera.Tests
 			internal enum Place { World, Menu, Archive, Inventory }
 			internal Place At;
 			internal readonly Bitmap MenuScreen, ArchiveBase, List;
+			internal Bitmap WorldScreen;   // a real open-world screenshot; null draws a plain colour
 			internal int Offset, PxPerTick = 100, Escapes, ScrollDelayMs;
 			private int pendingOffset = -1;
 			private long pendingAt;
@@ -211,6 +214,7 @@ namespace InventoryKamera.Tests
 			private Bitmap Render()
 			{
 				if (pendingOffset >= 0 && now >= pendingAt) { Offset = pendingOffset; pendingOffset = -1; }
+				if (At == Place.World && WorldScreen != null) return (Bitmap)WorldScreen.Clone();
 				if (At == Place.World || At == Place.Inventory)
 				{
 					var world = new Bitmap(1920, 1080);
@@ -511,6 +515,59 @@ namespace InventoryKamera.Tests
 				}
 			}
 		});
+
+		// 1.9.5, live scan 16 Dec 2026: blue-grey stone in the open world passed the old "4 slate blocks" rule, so
+		// the scan didn't press Esc for the menu and never reached the inventory. The menu is found by its grid now.
+		[DataTestMethod]
+		[DataRow(Menu, true)]
+		[DataRow(ScrolledMenu, true)]
+		[DataRow("paimon-menu-shop-selected-1920x1080.jpg", true)]
+		[DataRow(OpenWorld, false)]
+		[DataRow("shop-recommended-welkin-1920x1080.png", false)]
+		[DataRow("shop-paimons-bargains-starglitter-1920x1080.png", false)]
+		[DataRow(Vesna, false)]
+		[DataRow("tab-materials-1920x1080.png", false)]
+		[DataRow("wish-standard-banner-1920x1080.jpg", false)]
+		public void ThePaimonMenuIsToldApartFromOtherScreens(string file, bool isMenu) => WithCharacters(() =>
+		{
+			using (var screen = Screen(file))
+			using (var p = new Pixels(screen))
+			{
+				var tiles = ArchiveWalker.MenuTiles(p);
+				string seen = $"{file}: {tiles.Count} slate blocks " + string.Join(" ", tiles.Select(t => $"[{t.Left},{t.Top},h{t.Height}]"));
+				Assert.AreEqual(isMenu, ArchiveWalker.Where(screen) == ArchiveWalker.Place.Menu, seen);
+			}
+		});
+
+		[TestMethod]
+		public void TheScanOpensTheMenuFromTheRealOpenWorld() => WithCharacters(() =>
+		{
+			using (var menu = Screen(Menu))
+			using (var vesna = Screen(Vesna))
+			using (var world = Screen(OpenWorld))
+			{
+				var game = new FakeGame(menu, vesna, null, FakeGame.Place.World) { WorldScreen = world };
+				Assert.IsTrue(ArchiveWalker.EnsurePaimonMenu(game.Game));
+				Assert.AreEqual(1, game.Escapes, "the stone isn't taken for the menu, so Esc is pressed once");
+				Assert.AreEqual(FakeGame.Place.Menu, game.At);
+			}
+		});
+
+		// The grid rule without screenshots: blocks at the menu's columns, 128 px tall unless said otherwise.
+		private static List<Rectangle> Blocks(params (int column, int top, int height)[] blocks) =>
+			blocks.Select(b => new Rectangle(ArchiveWalker.MenuLefts[b.column], b.top, ArchiveWalker.MenuTileWidth, b.height)).ToList();
+
+		[TestMethod]
+		public void TheMenuGridNeedsTwoRowsOfThreeLinedUpTiles()
+		{
+			var size = new Size(1920, 1080);
+			Assert.IsTrue(ArchiveWalker.LooksLikeMenuGrid(Blocks((0, 354, 128), (1, 354, 128), (2, 356, 128), (0, 494, 130), (1, 494, 130), (3, 492, 129)), size));
+			Assert.IsFalse(ArchiveWalker.LooksLikeMenuGrid(Blocks((0, 354, 128), (1, 354, 128), (2, 356, 128)), size), "one row");
+			Assert.IsFalse(ArchiveWalker.LooksLikeMenuGrid(Blocks((0, 354, 128), (1, 354, 128), (0, 494, 130), (1, 494, 130)), size), "two columns");
+			Assert.IsFalse(ArchiveWalker.LooksLikeMenuGrid(Blocks((0, 912, 103), (1, 841, 148), (2, 583, 186), (2, 798, 121), (3, 625, 130)), size), "the open world's stone");
+			Assert.IsFalse(ArchiveWalker.LooksLikeMenuGrid(Blocks((0, 330, 400), (1, 330, 400), (2, 330, 400), (0, 750, 300), (1, 750, 300), (2, 750, 300)), size), "lined up but not tile-sized");
+			Assert.IsTrue(ArchiveWalker.LooksLikeMenuGrid(Blocks((0, 236, 85), (1, 236, 85), (2, 238, 85), (0, 329, 87), (1, 329, 87), (2, 329, 87)), new Size(1280, 720)), "scaled to a 1280x720 window");
+		}
 
 		private static Bitmap MenuWithoutTiles(Bitmap menu)
 		{

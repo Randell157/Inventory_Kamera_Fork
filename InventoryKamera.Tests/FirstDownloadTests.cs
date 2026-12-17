@@ -1,6 +1,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 
 namespace InventoryKamera.Tests
 {
@@ -117,7 +118,10 @@ namespace InventoryKamera.Tests
             foreach (var status in new[] { "Scanning", "Finished", "Scan aborted", "Clearing files…", "Scan Stopped" })
                 Assert.AreEqual((UserInterface.StatusSize, status), UserInterface.FitStatus(status, family), status + " fits on one line");
 
-            foreach (var status in new[] { FirstDownload.Status, FirstDownload.MissingStatus })
+            // 1.9.5: the inventory tab retries, each tab at its longest ("try 5 of 5").
+            var tabRetries = new[] { InventoryPage.Weapons, InventoryPage.Artifacts, InventoryPage.CharacterDevelopmentItems, InventoryPage.Materials }
+                .Select(page => Navigation.RetryStatus(page, 5));
+            foreach (var status in new[] { FirstDownload.Status, FirstDownload.MissingStatus }.Concat(tabRetries))
             {
                 var (size, text) = UserInterface.FitStatus(status, family);
                 Assert.AreEqual(UserInterface.StatusSmallSize, size, status);

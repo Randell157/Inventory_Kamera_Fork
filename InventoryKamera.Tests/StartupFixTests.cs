@@ -102,6 +102,36 @@ namespace InventoryKamera.Tests
             Assert.AreEqual(0, Directory.GetDirectories("logging", "old-*").Length);
         }
 
+        // 1.9.5, live scan 16 Dec 2026: two scans started 7 s apart deleted the same old folders at once.
+        [TestMethod]
+        public void TwoResetsInARowDeleteEachOldFileOnceAndLeaveNoFolders()
+        {
+            FillOldScan(750);   // 3,000 files
+            var first = global::InventoryKamera.InventoryKamera.ResetLoggingFolders("logging");
+            FillOldScan(5);     // the second scan's few screenshots
+            var second = global::InventoryKamera.InventoryKamera.ResetLoggingFolders("logging");
+
+            Assert.IsTrue(first.Wait(30000) && second.Wait(30000), "both cleanups finished");
+            Assert.AreEqual(3020, first.Result + second.Result, $"each file counted once: {first.Result} + {second.Result}");
+            Assert.AreEqual(0, Directory.GetDirectories("logging", "old-*").Length, "no old folders left");
+            Assert.IsFalse(log.Logs.Any(l => l.Contains("not fully deleted")), string.Join("\n", log.Logs));
+        }
+
+        // 1.9.5, 16 Dec 2026: started from the home folder, the app looked for tessdata and inventorylists there.
+        [TestMethod]
+        public void TheAppUsesItsOwnFolderWhereverItIsStartedFrom()
+        {
+            string before = Directory.GetCurrentDirectory();   // the test sandbox, not the exe's folder
+            string own = System.AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            Assert.AreNotEqual(own, before.TrimEnd('\\'), "the test starts elsewhere");
+            try
+            {
+                global::InventoryKamera.Program.UseOwnFolder();
+                Assert.AreEqual(own, Directory.GetCurrentDirectory().TrimEnd('\\'));
+            }
+            finally { Directory.SetCurrentDirectory(before); }   // the sandbox cleanup expects to be back there
+        }
+
         [TestMethod]
         public void MouseButtonKeyCodesFallBackToTheDefaultKey()
         {

@@ -17,6 +17,7 @@ namespace InventoryKamera
 			ConfigureLogging();
             try
             {
+				UseOwnFolder();
 				if (Environment.OSVersion.Version.Major >= 6)
 					SetProcessDPIAware();
 
@@ -37,6 +38,15 @@ namespace InventoryKamera
 			Logger.Info("Application closed");
 			LogManager.Shutdown();   // was in the window's FormClosing; switching looks closes windows too
 		}
+
+		/// <summary>
+		/// 1.9.5: the OCR data (tessdata), lookup tables (inventorylists), the default export folder, the scan's
+		/// screenshots under ./logging and the "open logs" buttons all use paths relative to the current folder.
+		/// Started from another folder (a shortcut or a command line elsewhere), the app crashed because the OCR
+		/// engine found no tessdata, and downloaded the tables into that folder (16 Dec 2026). Only the two log
+		/// files already used the exe's folder: NLog resolves its own "./logging" paths from it.
+		/// </summary>
+		internal static void UseOwnFolder() => System.IO.Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory);
 
         private static void ConfigureLogging()
         {
