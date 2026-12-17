@@ -108,8 +108,75 @@ namespace InventoryKamera.Tests
 		[TestMethod]
 		public void AreasScaleWithTheScreen()
 		{
-			Assert.AreEqual(Rectangle.FromLTRB(1464, 30, 1564, 66), WishReader.Scale(WishReader.PrimogemArea, new Size(1920, 1080)));
-			Assert.AreEqual(Rectangle.FromLTRB(2227, 40, 2317, 88), WishReader.Scale(WishReader.FateArea, new Size(2560, 1440)));
+			Assert.AreEqual(Rectangle.FromLTRB(1360, 30, 1790, 66), WishReader.Scale(WishReader.TopStrip, new Size(1920, 1080)));
+			Assert.AreEqual(Rectangle.FromLTRB(1813, 40, 2387, 88), WishReader.Scale(WishReader.TopStrip, new Size(2560, 1440)));
+		}
+
+		// ---- 1.9.5: numbers found next to their "+" buttons -----------------------------------------------
+		// Live scan 16 Dec 2026: 136 primogems were read as 4136 (the star icon) and 0 fates as "+0" (the fate
+		// icon), because the counters shrink to the right and the old fixed areas were measured at 19789 and 25.
+
+		// One counter as the game draws it at 1080p, in strip coordinates: [icon] digits [+], ending at plusEnd.
+		// Sizes measured on the 13 and 16 Dec screenshots: digits 14 px each, 27 px before the "+", icon 19 px
+		// wide 19 px before the digits. Returns the digits' (start, end) and the counter's left end.
+		private static (int Start, int End, int Left) AddCounter(System.Collections.Generic.List<WishReader.Run> runs, int plusEnd, int digits)
+		{
+			int plusStart = plusEnd - 31, end = plusStart - 27, start = end - 14 * digits + 3, iconEnd = start - 19;
+			runs.Insert(0, new WishReader.Run(plusStart, plusEnd, 3, 32));
+			runs.Insert(0, new WishReader.Run(start, end, 8, 26));
+			runs.Insert(0, new WishReader.Run(iconEnd - 19, iconEnd, 4, 20));
+			return (start, end, iconEnd - 19 - 12);
+		}
+
+		[TestMethod]
+		public void EachNumberIsTheDigitsBeforeItsPlusButtonWhateverTheirLength()
+		{
+			for (int primo = 1; primo <= 7; primo++)
+				for (int fates = 1; fates <= 4; fates++)
+				{
+					var runs = new System.Collections.Generic.List<WishReader.Run>();
+					var f = AddCounter(runs, 411, fates);            // the Fate counter's "+" stays put
+					var p = AddCounter(runs, f.Left - 14, primo);    // the Primogem counter sits left of it
+					runs.Insert(0, new WishReader.Run(1, 34, 21, 35)); // the banner card's "E" key hint
+					var picked = WishReader.PickTopNumbers(runs, 1);
+					string seen = $"{primo} + {fates} digits: " + string.Join(" ", runs);
+					Assert.AreEqual((p.Start, p.End, (string)null), picked[0], seen);
+					Assert.AreEqual((f.Start, f.End, (string)null), picked[1], seen);
+				}
+		}
+
+		[TestMethod]
+		public void AnIconOrAGapIsNeverTakenForTheNumber()
+		{
+			var plusA = new WishReader.Run(212, 243, 3, 32);
+			var plusB = new WishReader.Run(380, 411, 3, 32);
+			var icon = new WishReader.Run(292, 312, 4, 20);
+			var digits = new WishReader.Run(146, 185, 8, 26);
+
+			var noFateDigits = WishReader.PickTopNumbers(new[] { digits, plusA, icon, plusB }, 1);
+			Assert.AreEqual(WishReader.NotFound, noFateDigits[1].Problem, "the icon before the + isn't a number");
+			Assert.IsNull(noFateDigits[0].Problem, "the other counter is still read");
+
+			var tooFar = WishReader.PickTopNumbers(new[] { new WishReader.Run(100, 140, 8, 26), plusA, new WishReader.Run(330, 345, 8, 26), plusB }, 1);
+			Assert.AreEqual(WishReader.NotFound, tooFar[0].Problem, "digits 72 px before the + belong to something else");
+
+			var onePlus = WishReader.PickTopNumbers(new[] { digits, plusA }, 1);
+			Assert.IsTrue(onePlus.All(n => n.Problem == WishReader.NotFound), "not the Wish screen's two counters");
+
+			var split = WishReader.PickTopNumbers(new[] { new WishReader.Run(140, 150, 8, 26), new WishReader.Run(160, 185, 8, 26), plusA, new WishReader.Run(334, 349, 8, 26), plusB }, 1);
+			Assert.AreEqual((140, 185, (string)null), split[0], "a number split at a wide gap is read whole, never short");
+
+			var atEdge = WishReader.PickTopNumbers(new[] { new WishReader.Run(2, 185, 8, 26), plusA, new WishReader.Run(334, 349, 8, 26), plusB }, 1);
+			Assert.AreEqual(WishReader.CutOff, atEdge[0].Problem, "digits from the strip's edge may go on past it");
+			var nearEdge = WishReader.PickTopNumbers(new[] { new WishReader.Run(10, 185, 8, 26), plusA, new WishReader.Run(334, 349, 8, 26), plusB }, 1);
+			Assert.AreEqual(WishReader.CutOff, nearEdge[0].Problem, "10 px in: a digit could hide in the 12 px join gap beyond the edge");
+		}
+
+		[TestMethod]
+		public void TheMarkersAreReasonsNotCounts()
+		{
+			Assert.IsFalse(WishReader.TryParseCount(WishReader.NotFound, out _, out string problem));
+			Assert.AreEqual("no number found next to its + button", problem);
 		}
 
 		// Real Wish screens from 13 Dec (account data, so not in the repo).
@@ -165,6 +232,37 @@ namespace InventoryKamera.Tests
 			}
 		});
 
+		// 1.9.5, 16 Dec 2026: fewer digits, so both counters are narrower and further right than on 13 Dec.
+		[TestMethod]
+		public void RealEventBannerWithFewPrimogemsIsRead() => WithEngines(() =>
+		{
+			using (var screen = Screen("wish-event-banner-136-primogems-0-fates-1920x1080.jpg"))
+			{
+				var c = WishReader.Read(screen);
+				Assert.AreEqual(WishReader.Banner.Event, c.Banner, c.LabelText);
+				Assert.AreEqual(136, c.Primogems, c.PrimogemText + " (was read as 4136: the star icon)");
+				Assert.AreEqual(0, c.Fates, c.FateText + " (was read as +0: the fate icon)");
+				Assert.AreEqual(14, c.Starglitter, c.BottomText);
+				Assert.AreEqual(1835, c.Stardust, c.BottomText);
+				Assert.IsFalse(log.Logs.Any(l => l.StartsWith("Warn|")), string.Join("\n", log.Logs));
+			}
+		});
+
+		[TestMethod]
+		public void RealStandardBannerWithFewPrimogemsIsRead() => WithEngines(() =>
+		{
+			using (var screen = Screen("wish-standard-banner-136-primogems-1920x1080.jpg"))
+			{
+				var c = WishReader.Read(screen);
+				Assert.AreEqual(WishReader.Banner.Standard, c.Banner, c.LabelText);
+				Assert.AreEqual(136, c.Primogems, c.PrimogemText + " (was cut off)");
+				Assert.AreEqual(127, c.Fates, c.FateText);
+				Assert.AreEqual(14, c.Starglitter, c.BottomText);
+				Assert.AreEqual(1835, c.Stardust, c.BottomText);
+				Assert.IsFalse(log.Logs.Any(l => l.StartsWith("Warn|")), string.Join("\n", log.Logs));
+			}
+		});
+
 		// A number the reader can't see (here painted over with the pill's own colour) is left out, not guessed.
 		[TestMethod]
 		public void BlankNumbersAreNotUsed() => WithEngines(() =>
@@ -174,9 +272,9 @@ namespace InventoryKamera.Tests
 				var size = screen.Size;
 				using (var g = Graphics.FromImage(screen))
 				{
-					foreach (var area in new[] { WishReader.PrimogemArea, WishReader.FateArea })
+					// Where the two numbers sit on this screenshot (19789 and 119), up to their "+" buttons.
+					foreach (var r in new[] { Rectangle.FromLTRB(1464, 30, 1564, 66), Rectangle.FromLTRB(1670, 30, 1738, 66) })
 					{
-						var r = WishReader.Scale(area, size);
 						using (var b = new SolidBrush(screen.GetPixel(r.Left + 2, r.Top + 2))) g.FillRectangle(b, r);
 					}
 					var line = WishReader.Scale(WishReader.BottomLine, size);

@@ -17,11 +17,12 @@ namespace InventoryKamera
 		private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
 		// Measured on 1920x1080 screenshots (16:9), like ArchiveReader; other aspect ratios aren't checked.
-		// Each number is left-aligned after its icon and grows to the right. The Primogem area ends before the
-		// "+" button (x 1567), so it holds up to 6 digits; the Fate area ends before its "+" (x 1740). A longer
-		// number reaches the area's right edge and is rejected as cut off, never read short.
-		internal static readonly RectangleF PrimogemArea = new RectangleF(1464 / 1920f, 30 / 1080f, 100 / 1920f, 36 / 1080f);
-		internal static readonly RectangleF FateArea = new RectangleF(1670 / 1920f, 30 / 1080f, 68 / 1920f, 36 / 1080f);
+		// 1.9.5: the two counters at the top right ([icon] number [+]) are pinned to the right and shrink with
+		// fewer digits. Fixed areas measured at 19789 primogems and 25 fates read 136 as "4136" (the star icon slid
+		// into the area) and 0 fates as "+0" (live scan 16 Dec 2026). So the strip holding both counters is read
+		// whole: the "+" buttons are found (30 px circles, y 33-62), and each number is the run of digit-shaped text
+		// (y 38-56) just left of its button (25-31 px before it). Icons are 18-20 px at y 33-50, so never digit-shaped.
+		internal static readonly RectangleF TopStrip = new RectangleF(1360 / 1920f, 30 / 1080f, 430 / 1920f, 36 / 1080f);
 		// Starglitter and Stardust share one line; Stardust's icon moves right as Starglitter gets more digits,
 		// so the line is read whole (to x 560, room for 4 digits each) and split at the gap the Stardust icon leaves.
 		internal static readonly RectangleF BottomLine = new RectangleF(100 / 1920f, 950 / 1080f, 460 / 1920f, 38 / 1080f);
@@ -71,6 +72,7 @@ namespace InventoryKamera
 			string t = Regex.Replace(text ?? "", @"\s+", "");
 			if (t.Length == 0) { problem = "nothing read"; return false; }
 			if (t == Regex.Replace(CutOff, @"\s+", "")) { problem = "cut off at the area's edge"; return false; }
+			if (t == Regex.Replace(NotFound, @"\s+", "")) { problem = "no number found next to its + button"; return false; }
 			if (t.Contains(Disagree)) { problem = "the two reads disagree"; return false; }
 			if (!Digits.IsMatch(t)) { problem = "not only digits"; return false; }
 			if (t.Length > maxDigits) { problem = $"more than {maxDigits} digits"; return false; }
@@ -119,8 +121,8 @@ namespace InventoryKamera
 			return bottom < 0 ? 0 : bottom - top + 1;
 		}
 
-		// Markers TryParseCount turns into a reason. Neither can be part of a count.
-		internal const string CutOff = "[cut off]", Disagree = "≠";
+		// Markers TryParseCount turns into a reason. None can be part of a count.
+		internal const string CutOff = "[cut off]", Disagree = "≠", NotFound = "[not found]";
 
 		// Text in the crop's last columns means the number may go on past the area: "2580" cut to "258"
 		// would still look like a count, so it isn't read at all. The margin is wider than the ~3 px gap between
@@ -171,10 +173,81 @@ namespace InventoryKamera
 			return true;
 		}
 
-		internal static string ReadArea(Bitmap screen, RectangleF area)
+		/// <summary>A run of text columns in the top strip, with the rows its pixels reach (strip coordinates).</summary>
+		internal struct Run
 		{
-			using (var mask = TextOnly(screen, Scale(area, screen.Size), IsText))
-				return ReadNumber(mask, EdgeMargin(screen.Height));
+			internal int Start, End, Top, Bottom;   // End exclusive, Bottom inclusive
+			internal Run(int start, int end, int top, int bottom) { Start = start; End = end; Top = top; Bottom = bottom; }
+			internal int Width => End - Start;
+			internal int Height => Bottom - Top + 1;
+			public override string ToString() => $"{Start}-{End} y{Top}-{Bottom}";
+		}
+
+		// In strip coordinates at 1080p (the strip starts at y 30): digits y 8-26, "+" buttons y 3-32.
+		private const int DigitTop = 8, DigitBottom = 26;
+
+		internal static bool IsPlusButton(Run r, double s) =>
+			r.Height >= 24 * s && r.Width >= 24 * s && r.Width <= 38 * s;
+
+		internal static bool IsDigitShaped(Run r, double s) =>
+			Math.Abs(r.Top - DigitTop * s) <= 3 * s && Math.Abs(r.Bottom - DigitBottom * s) <= 3 * s;
+
+		/// <summary>
+		/// The two numbers of the top strip, primogems first: for each of the two "+" buttons, the digit-shaped
+		/// runs just left of it (25-31 px before it at 1080p; allowed 15-40). Digits further apart than a normal
+		/// gap are joined, so a wide "1" can't cut a number short. Returns (start, end) per number, or a marker
+		/// (<see cref="NotFound"/>, <see cref="CutOff"/>) as its reason. Separated for testing.
+		/// </summary>
+		internal static (int Start, int End, string Problem)[] PickTopNumbers(IList<Run> runs, double s)
+		{
+			var pluses = runs.Where(r => IsPlusButton(r, s)).ToList();
+			if (pluses.Count != 2)
+				return new[] { (0, 0, NotFound), (0, 0, NotFound) };
+			return pluses.Select(plus =>
+			{
+				int i = runs.ToList().FindLastIndex(r => r.End <= plus.Start);
+				if (i < 0 || !IsDigitShaped(runs[i], s)) return (0, 0, NotFound);
+				int gap = plus.Start - runs[i].End;
+				if (gap < 15 * s || gap > 40 * s) return (0, 0, NotFound);
+				int start = runs[i].Start, end = runs[i].End;
+				for (int j = i - 1; j >= 0 && IsDigitShaped(runs[j], s) && start - runs[j].End <= 12 * s; j--)
+					start = runs[j].Start;
+				// Digits from the strip's left edge may go on past it: a number that long isn't read short.
+				// The margin matches the join above: a cut in a gap of up to 12 px could hide digits further left.
+				if (start <= 12 * s) return (0, 0, CutOff);
+				return (start, end, (string)null);
+			}).ToArray();
+		}
+
+		/// <summary>Primogems and the shown banner's Fates, as read (or a marker saying why not).</summary>
+		internal static (string Primogems, string Fates) ReadTopNumbers(Bitmap screen)
+		{
+			var area = Scale(TopStrip, screen.Size);
+			double s = screen.Height / 1080.0;
+			using (var mask = TextOnly(screen, area, IsText))
+			{
+				var runs = TextRuns(mask, maxGap: (int)Math.Ceiling(7 * s), minHeight: (int)Math.Round(10 * s))
+					.Select(r => RunWithRows(mask, r.Start, r.End)).ToList();
+				var picked = PickTopNumbers(runs, s);
+				if (picked.Any(p => p.Problem != null))
+					Logger.Debug("Wish screen: top strip runs {0}", string.Join(" ", runs));
+				string Read((int Start, int End, string Problem) p)
+				{
+					if (p.Problem != null) return p.Problem;
+					using (var part = mask.Clone(new Rectangle(p.Start, 0, p.End - p.Start, mask.Height), mask.PixelFormat))
+						return ReadNumber(part, edgeMargin: 0);
+				}
+				return (Read(picked[0]), Read(picked[1]));
+			}
+		}
+
+		private static Run RunWithRows(Bitmap mask, int start, int end)
+		{
+			int top = int.MaxValue, bottom = -1;
+			for (int x = start; x < end; x++)
+				for (int y = 0; y < mask.Height; y++)
+					if (mask.GetPixel(x, y).R == 0) { top = Math.Min(top, y); bottom = Math.Max(bottom, y); }
+			return new Run(start, end, top, bottom);
 		}
 
 		// Starglitter and Stardust: the two digit groups on the bottom line, left to right.
@@ -240,12 +313,13 @@ namespace InventoryKamera
 				return new Counts();
 			}
 			string label = known == Banner.Unknown ? ReadLabel(screen) : "(" + known + ", recognised before)";
+			var top = ReadTopNumbers(screen);
 			var counts = new Counts
 			{
 				LabelText = label,
 				Banner = known != Banner.Unknown ? known : ParseBanner(label),
-				PrimogemText = ReadArea(screen, PrimogemArea),
-				FateText = ReadArea(screen, FateArea),
+				PrimogemText = top.Primogems,
+				FateText = top.Fates,
 			};
 			string[] bottom = ReadBottomLine(screen);
 			counts.BottomText = string.Join(" | ", bottom);

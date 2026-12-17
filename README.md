@@ -262,6 +262,7 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - A scan started in the open world now opens the Paimon menu first. Before, blue-grey stone on screen could be taken for the menu's tiles; the scan then skipped opening the menu, read the Traveler's name from the wrong screen and never reached the inventory.
 - When an inventory tab doesn't appear, the status line says so ("Finding Weapons tab, try 2 of 5…") instead of "Scanning", and after two failed tries the scan opens the inventory again from the Paimon menu.
 - Starting a new scan a few seconds after the last one no longer leaves empty `old-…` folders in `logging`.
+- `Count primogems and fates` reads small counts correctly. With few primogems or fates, the counters at the top right of the Wish screen are narrower, and the icon next to the number could be read as a digit: 136 primogems were saved as 4136, 0 Intertwined Fates weren't read, and on the Standard banner the primogems were reported as cut off. The numbers are now found next to their `+` buttons, wherever the counters sit.
 - Inventory Kamera no longer crashes when it's started from another folder (for example from a command line or a shortcut whose "Start in" folder is somewhere else). It now always uses its own folder for its OCR data, lookup tables, default export folder and the scan's screenshots in `logging`; before, it looked for them in the folder it was started from.
 
 ### Look and feel
