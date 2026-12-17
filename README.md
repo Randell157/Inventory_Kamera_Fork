@@ -11,7 +11,7 @@ This scanner exports in `.GOOD`, a JSON-based exporting format, which allows you
 ## Download
 [LATEST DOWNLOAD HERE](https://github.com/Randell157/Inventory_Kamera_Fork/releases/latest) <- CLICK ME NOT THE "CODE" BUTTON NEAR THE TOP OF THIS PAGE
 
-**Tested with Genshin Impact 7.3** (Inventory Kamera 1.9.4, December 2026): a full scan of weapons, artifacts, characters, character development items and materials at 1920×1080, plus the characters' obtain dates, and the export loaded into Genshin Optimizer. Genshin Optimizer didn't know the new 7.3 character Anastasya yet, so it skipped her; everything else loaded.
+**Tested with Genshin Impact 7.3** (Inventory Kamera 1.9.5, December 2026): a full scan of weapons, artifacts, characters, character development items, materials, and primogems and fates at 1920×1080, started from the open world, plus the characters' obtain dates, and the export loaded into Genshin Optimizer. Genshin Optimizer didn't know the new 7.3 character Anastasya yet, so it skipped her; everything else loaded.
 
 ## DISCORD
 The Discord server of the original Inventory Kamera project (not run by this fork): https://discord.gg/zh56aVWe3U
@@ -99,7 +99,7 @@ Before starting the scanner, you can (optionally) edit the following options:
 
 ## How to run Inventory Kamera
 
-1. Start the Inventory Kamera scan by **leaving the game with the Paimon Menu open** and clicking `Scan Genshin`.
+1. Start the Inventory Kamera scan by **leaving the game with the Paimon Menu open** and clicking `Scan Genshin`. On 16:9 screens it also finds its own way to the Paimon menu from the open world or the inventory.
 > **Warning**
 >
 > While scanning, **do not use your mouse or keyboard**. The scanner uses keyboard and mouse input to automate scanning.
@@ -258,13 +258,6 @@ Inventory Kamera only supports _**English**_ currently. This limitation is due t
 
 Everything this project changed compared to [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera) 1.4.5, the version it started from. The version in brackets is the release that brought it. Exports are still GOOD format, and settings from 1.4.5 carry over. Each release's full notes are on the [releases page](https://github.com/Randell157/Inventory_Kamera_Fork/releases).
 
-### Not released yet
-- A scan started in the open world now opens the Paimon menu first. Before, blue-grey stone on screen could be taken for the menu's tiles; the scan then skipped opening the menu, read the Traveler's name from the wrong screen and never reached the inventory.
-- When an inventory tab doesn't appear, the status line says so ("Finding Weapons tab, try 2 of 5…") instead of "Scanning", and after two failed tries the scan opens the inventory again from the Paimon menu. If the tab still doesn't appear, the scan goes back to the Paimon menu before reporting it, so the next part of the scan starts from the right screen. On 16:9 screens, tabs are only clicked while the inventory is showing: before, a scan whose inventory didn't open clicked in the game world, which made the character attack.
-- Starting a new scan a few seconds after the last one no longer leaves empty `old-…` folders in `logging`.
-- `Count primogems and fates` reads small counts correctly. With few primogems or fates, the counters at the top right of the Wish screen are narrower, and the icon next to the number could be read as a digit: 136 primogems were saved as 4136, 0 Intertwined Fates weren't read, and on the Standard banner the primogems were reported as cut off. The numbers are now found next to their `+` buttons, wherever the counters sit.
-- Inventory Kamera no longer crashes when it's started from another folder (for example from a command line or a shortcut whose "Start in" folder is somewhere else). It now always uses its own folder for its OCR data, lookup tables, default export folder and the scan's screenshots in `logging`; before, it looked for them in the folder it was started from.
-
 ### Look and feel
 - **Three looks** from a new `View` menu: Simple (the default for new installs), Advanced and Classic (the 1.4.5 window). Switching is instant and remembered. (1.7.0)
 - **Simple** shows what to scan, one line per category with the options in use, `Change` links that open Advanced at that setting, and `Use standard settings`. While scanning it shows progress only. (1.7.0)
@@ -299,6 +292,10 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - A scan uses the settings as they were when you pressed Scan. Boxes changed during a scan apply to the next one, instead of changing the rest of the scan and which files it writes. (1.9.0)
 - A scan stops by itself when Genshin isn't the window in front (for example after Alt-Tab or a click on another window), instead of sending its clicks and key presses to that window. It waits half a second first, then stops like `ENTER` does, saves nothing, and says why and during which part of the scan. (1.9.0)
 - Stopping a scan with `ENTER` now shows a popup ("You stopped the scan with Enter. Nothing was saved.") and a red status line, instead of only changing the status line. Once the scan has finished reading and is saving its files, `ENTER` no longer interrupts it, so a file can't be cut off halfway. (1.9.0)
+- On 16:9 screens, a scan started in the open world now opens the Paimon menu first. Before, blue-grey stone on screen could be taken for the menu's tiles; the scan then skipped opening the menu, read the Traveler's name from the wrong screen and never reached the inventory. (1.9.5)
+- When an inventory tab doesn't appear, the status line says so ("Finding Weapons tab, try 2 of 5…") instead of "Scanning", and after two failed tries the scan opens the inventory again from the Paimon menu. If the tab still doesn't appear, the scan goes back to the Paimon menu before reporting it, so the next part of the scan starts from the right screen. On 16:9 screens, tabs are only clicked while the inventory is showing: before, a scan whose inventory didn't open clicked in the game world, which made the character attack. (1.9.5)
+- Starting a new scan a few seconds after the last one no longer leaves empty `old-…` folders in `logging`. (1.9.5)
+- Inventory Kamera no longer crashes when it's started from another folder (for example from a command line or a shortcut whose "Start in" folder is somewhere else). It now always uses its own folder for its OCR data, lookup tables, default export folder and the scan's screenshots in `logging`; before, it looked for them in the folder it was started from. (1.9.5)
 
 ### Exported data
 - **Cryo Traveler** is scanned. (1.5.0)
@@ -314,6 +311,7 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - Obtain dates are no longer lost when Characters is ticked but only some characters, or none, were read (for example with "Only the first 5 characters"). All the dates then also go to their own `genshinData_obtained_<date>.json` file, as when only Read obtain dates is ticked. (1.9.0)
 - `Open Genshin Optimizer` after a scan sends the same data the scan wrote to its file, even if options were changed since. (1.9.0)
 - `Read obtain dates` finds the Character Archive tile in the Paimon menu's new layout (with the Miliastra tiles), where the tile's picture gets read as part of its name. Before, no dates were read and the error log said "No obtain dates were read". (1.9.0)
+- `Count primogems and fates` reads small counts correctly. With few primogems or fates, the counters at the top right of the Wish screen are narrower, and the icon next to the number could be read as a digit: 136 primogems were saved as 4136, 0 Intertwined Fates weren't read, and on the Standard banner the primogems were reported as cut off. The numbers are now found next to their `+` buttons, wherever the counters sit. (1.9.5)
 
 ### Game data and updates
 - **One Updates window** (`Options` → `Updates…`) for the app and the game data, with release notes, `Check now`, `Skip this version` and `Remind me later`. (1.7.0)
