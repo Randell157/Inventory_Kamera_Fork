@@ -24,7 +24,10 @@ namespace InventoryKamera.Properties
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             Path.GetFileNameWithoutExtension(Application.ExecutablePath));
 
-        private static string SettingsFile => Path.Combine(SettingsDirectory, SettingsFileName);
+        // Tests point this at a copy of a settings file, so they never read or write the real one.
+        internal static string FileForTests;
+
+        private static string SettingsFile => FileForTests ?? Path.Combine(SettingsDirectory, SettingsFileName);
 
         private static List<SettingsSerializeAs> validSerializations;
 
@@ -70,7 +73,7 @@ namespace InventoryKamera.Properties
         {
             var values = new SettingsPropertyValueCollection();
 
-            Directory.CreateDirectory(SettingsDirectory);
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile));
 
             bool readable = TryRead(SettingsFile, out JObject settingsJson);
             if (hadSettingsBeforeThisLaunch == null) hadSettingsBeforeThisLaunch = readable;

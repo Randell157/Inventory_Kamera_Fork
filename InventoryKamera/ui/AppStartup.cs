@@ -82,6 +82,12 @@ namespace InventoryKamera
 				settings.Save();
 			}
 
+			// 1.10.0: scan presets. Settings without a pick open on the built-in they match exactly (a new
+			// install's defaults are Standard scan), else Custom; no scan setting changes here.
+			var preset = ScanPresets.PickAtStartup(settings);
+			if (preset != null)
+				Logger.Info("{0}: scan preset set to {1}", hadSettings ? "Existing settings" : "New install", preset);
+
 			// 1.9.2: game data has its own check time. Settings from before take it from their one check time,
 			// once, so upgrading adds no GitLab request and later app-only checks don't move it.
 			if (Updates.IsUnset(settings.LastDataCheck) && !Updates.IsUnset(settings.LastUpdateCheck))

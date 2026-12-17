@@ -479,7 +479,31 @@ namespace InventoryKamera.Properties {
                 this["CountCurrency"] = value;
             }
         }
-        
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string ScanPresets {
+            get {
+                return ((string)(this["ScanPresets"]));
+            }
+            set {
+                this["ScanPresets"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string SelectedPreset {
+            get {
+                return ((string)(this["SelectedPreset"]));
+            }
+            set {
+                this["SelectedPreset"] = value;
+            }
+        }
+
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("Wanderer")]

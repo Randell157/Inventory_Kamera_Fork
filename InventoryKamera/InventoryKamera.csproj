@@ -78,6 +78,7 @@
     <Compile Include="data\CurrencyFile.cs" />
     <Compile Include="data\SinceLastScan.cs" />
     <Compile Include="data\ScanSettings.cs" />
+    <Compile Include="data\ScanPresets.cs" />
     <Compile Include="ui\ExecutablesForm.cs">
       <SubType>Form</SubType>
     </Compile>
