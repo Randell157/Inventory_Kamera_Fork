@@ -5,7 +5,8 @@ using System.Windows.Forms;
 
 namespace InventoryKamera.Tests
 {
-	// 1.7: Simple says what its hidden options will scan, and "Use standard settings" puts them back.
+	// 1.7: Simple says what its hidden options will scan. 1.10.0: the Standard scan preset puts them back
+	// (it replaced "Use standard settings").
 	// Offline; the window is created but never shown.
 	[TestClass]
 	public sealed class SimpleSummaryTests
@@ -57,7 +58,7 @@ namespace InventoryKamera.Tests
 								Assert.IsTrue(top >= plainTop && bottom <= plainBottom, $"{zoom} %: ink rows {top}-{bottom}, Segoe UI's {plainTop}-{plainBottom}");
 							}
 						}
-						Assert.AreNotEqual(SimpleForm.SummaryFontName, form.UseStandard.Font.Name, "only the lines with a ★ change");
+						Assert.AreNotEqual(SimpleForm.SummaryFontName, form.Presets.Caption.Font.Name, "only the lines with a ★ change");
 					}
 					Zoom.Set(form, 100);
 				}
@@ -103,7 +104,7 @@ namespace InventoryKamera.Tests
 
 		private static void Leave(Properties.Settings s)
 		{
-			// What the Advanced test scan left behind, plus things "standard" must not touch.
+			// What the Advanced test scan left behind, plus things Standard scan must not touch.
 			s.MinimumWeaponRarity = 4; s.MinimumArtifactRarity = 5; s.SortByObtained = 2; s.NumOfCharToScan = 5; s.ScanCharDevItems = false;
 			s.TravelerName = "Aether"; s.OutputPath = @"D:\Exports"; s.ScanSpeed = 1; s.WandererName = "Kunikuzushi";
 		}
@@ -113,21 +114,22 @@ namespace InventoryKamera.Tests
 		{
 			Isolated(s =>
 			{
-				Assert.IsTrue(StandardSettings.IsStandard(s), "a new install is standard");
-				Assert.AreEqual(3m, StandardSettings.Default(s, "MinimumWeaponRarity"));
-				Assert.AreEqual(4m, StandardSettings.Default(s, "MinimumArtifactRarity"));
-				Assert.AreEqual(0, StandardSettings.Default(s, "NumOfCharToScan"));
-				Assert.AreEqual(true, StandardSettings.Default(s, "ScanCharDevItems"));
+				var standard = ScanPresets.BuiltIns(s)[0];
+				Assert.IsTrue(ScanPresets.Matches(standard, s), "a new install is standard");
+				Assert.AreEqual(3m, ScanPresets.Default(s, "MinimumWeaponRarity"));
+				Assert.AreEqual(4m, ScanPresets.Default(s, "MinimumArtifactRarity"));
+				Assert.AreEqual(0, ScanPresets.Default(s, "NumOfCharToScan"));
+				Assert.AreEqual(true, ScanPresets.Default(s, "ScanCharDevItems"));
 
 				Leave(s);
-				Assert.IsFalse(StandardSettings.IsStandard(s));
-				StandardSettings.Apply(s);
-				Assert.IsTrue(StandardSettings.IsStandard(s));
+				Assert.IsFalse(ScanPresets.Matches(standard, s));
+				ScanPresets.Apply(standard, s);
+				Assert.IsTrue(ScanPresets.Matches(standard, s));
 				Assert.AreEqual((3m, 4m, 0, 0, true), (s.MinimumWeaponRarity, s.MinimumArtifactRarity, s.SortByObtained, s.NumOfCharToScan, s.ScanCharDevItems));
 				Assert.AreEqual(("Aether", @"D:\Exports", 1, "Kunikuzushi"), (s.TravelerName, s.OutputPath, s.ScanSpeed, s.WandererName), "names, folder and speed untouched");
 
 				s.TravelerName = "Lumine";
-				Assert.IsTrue(StandardSettings.IsStandard(s), "names don't count");
+				Assert.IsTrue(ScanPresets.Matches(standard, s), "names don't count");
 			});
 		}
 
@@ -146,13 +148,13 @@ namespace InventoryKamera.Tests
 					Assert.AreEqual("3★ and up, any level · Change", form.WeaponsLine.Text);
 					Assert.AreEqual("4★ and up, any level, every page · Change", form.ArtifactsLine.Text);
 					Assert.AreEqual("every character · Change", form.CharactersLine.Text);
-					Assert.IsFalse(Shown(form.UseStandard), "standard: no reset link");
+					Assert.AreEqual("Standard scan", form.Presets.Shown, "a new install is on Standard scan");
 
 					Leave(s);   // as if changed in Advanced
 					Assert.AreEqual("4★ and up, any level · Change", form.WeaponsLine.Text);
 					Assert.AreEqual("5★ and up, any level, newest 2 pages · Change", form.ArtifactsLine.Text);
 					Assert.AreEqual("first 5 characters · Change", form.CharactersLine.Text);
-					Assert.IsTrue(Shown(form.UseStandard));
+					Assert.AreEqual("Standard scan (edited)", form.Presets.Shown);
 					Assert.AreEqual("Change", form.WeaponsLine.Text.Substring(form.WeaponsLine.LinkArea.Start, form.WeaponsLine.LinkArea.Length), "only Change is the link");
 
 					s.ScanArtifacts = false;
@@ -160,10 +162,10 @@ namespace InventoryKamera.Tests
 					form.Artifacts.Checked = true;
 					Assert.IsTrue(Shown(form.ArtifactsLine));
 
-					StandardSettings.Apply(s);   // what the link does
+					ScanPresets.Apply(ScanPresets.BuiltIns(s)[0], s);   // picking Standard scan
 					Assert.AreEqual("3★ and up, any level · Change", form.WeaponsLine.Text);
 					Assert.AreEqual("every character · Change", form.CharactersLine.Text);
-					Assert.IsFalse(Shown(form.UseStandard));
+					Assert.AreEqual("Standard scan", form.Presets.Shown);
 					Assert.IsTrue(form.DevItems.Checked);
 					Assert.AreEqual("Aether", form.TravelerName.Text);
 				}

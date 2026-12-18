@@ -84,6 +84,33 @@ namespace InventoryKamera.Tests
 			return all;
 		}
 
+		// Found in 1.10.0 (a test order made it show): Windows Forms works out a link label's greyed colour once for
+		// the whole app, from the first link asked. A window going dark before any link was asked made it
+		// near-black (10, 10, 10) for every link afterwards, in light too.
+		[TestMethod]
+		public void GoingDarkFirstLeavesTheAppsGreyedLinkColourAlone()
+		{
+			var cache = typeof(LinkLabel).GetField("iedisabledLinkColor", BindingFlags.Static | BindingFlags.NonPublic);
+			Assert.IsNotNull(cache, "the .NET Framework field this guards");
+			var before = cache.GetValue(null);
+			Color expected;
+			using (var probe = new LinkLabel()) { cache.SetValue(null, Color.Empty); expected = probe.DisabledLinkColor; }
+			try
+			{
+				cache.SetValue(null, Color.Empty);   // as at app start: nothing asked yet
+				typeof(Theme).GetField("linkGreyKnown", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, false);
+				using (var form = new Form())
+				{
+					form.Controls.Add(new LinkLabel { Text = "link" });
+					Theme.Apply(form, true);
+					Theme.Apply(form, false);
+				}
+				using (var fresh = new LinkLabel())
+					Assert.AreEqual(expected.ToArgb(), fresh.DisabledLinkColor.ToArgb(), "a new link's greyed colour is the light one");
+			}
+			finally { cache.SetValue(null, before); }
+		}
+
 		[TestMethod]
 		public void SwitchingRecoloursOpenWindowsAndLightPutsEverythingBack()
 		{

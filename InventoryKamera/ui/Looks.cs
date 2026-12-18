@@ -26,8 +26,5 @@ namespace InventoryKamera
 		internal const string HintText = "New: View → Simple";
 
 		internal static bool ShowHint(bool hintShown, Look shown) => !hintShown && shown == Look.Classic;
-
-		// Simple's pointer to the other options: Advanced once it's built, Classic until then.
-		internal static string MoreOptionsText => "More options: View → " + (IsBuilt(Look.Advanced) ? Look.Advanced : Look.Classic);
 	}
 }

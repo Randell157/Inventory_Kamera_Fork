@@ -276,8 +276,19 @@ namespace InventoryKamera
 		private static readonly ConditionalWeakTable<Control, Saved> saved = new ConditionalWeakTable<Control, Saved>();
 		[ThreadStatic] private static bool applying;
 
+		private static bool linkGreyKnown;
+
 		internal static void Apply(Control control, bool dark)
 		{
+			// 1.10.0: Windows Forms works out the greyed link colour once for the whole app (LinkLabel's static
+			// iedisabledLinkColor), from the background of the first link asked. Asked first here, the link's
+			// background was already dark, and every link in the app, light ones too, got a near-black greyed
+			// colour. So a plain light link is asked first.
+			if (dark && !linkGreyKnown)
+			{
+				linkGreyKnown = true;
+				using (var plain = new LinkLabel()) _ = plain.DisabledLinkColor;
+			}
 			bool was = applying;
 			applying = true;
 			try

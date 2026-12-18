@@ -25,15 +25,17 @@ namespace InventoryKamera
 		}
 	}
 
-	// 1.10.0 scan presets (vault plan "Version 1.10.0 plan", step 1; no UI yet). Four built-ins defined here,
-	// your own presets saved in the ScanPresets setting (JSON text), and the one picked in SelectedPreset
-	// ("Custom" = boxes set by hand). The export folder, scan speed, Log all screenshots, keys and custom
-	// names are not part of a preset.
+	// 1.10.0 scan presets (vault plan "Version 1.10.0 plan"). Four built-ins defined here ("Default" in the
+	// list), your own presets saved in the ScanPresets setting as JSON text ("Custom" in the list), and the one
+	// picked in SelectedPreset. The export folder, scan speed, Log all screenshots, keys and custom names are
+	// not part of a preset.
 	internal static class ScanPresets
 	{
 		private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
-		internal const string Custom = "Custom";
+		// The drop-down's two headings (your names): the built-ins are "Default", your own "Custom". Neither can
+		// be a preset's name.
+		internal const string DefaultHeading = "Default", CustomHeading = "Custom";
 		internal const string Standard = "Standard scan";
 		internal const string Full = "Full complete scan";
 		internal const string Optimizer = "Genshin Optimizer update";
@@ -68,10 +70,25 @@ namespace InventoryKamera
 
 		private static Type TypeOf(ApplicationSettingsBase settings, string name) => settings.Properties[name].PropertyType;
 
-		private static object Default(ApplicationSettingsBase settings, string name) => StandardSettings.Default(settings, name);
+		/// <summary>A setting's new-install value, read from the settings themselves (so Standard scan can't
+		/// drift from it). Moved here from 1.7's "Use standard settings", which Standard scan replaces.</summary>
+		internal static object Default(ApplicationSettingsBase settings, string name)
+		{
+			var property = settings.Properties[name];
+			return TypeDescriptor.GetConverter(property.PropertyType).ConvertFromInvariantString((string)property.DefaultValue);
+		}
 
-		/// <summary>The four built-ins, in drop-down order. Standard scan is the new-install defaults (read from
-		/// the settings themselves, like "Use standard settings", so the two can't drift apart).</summary>
+		/// <summary>True while Apply is changing the boxes one by one: a picker waits for Changed instead of
+		/// showing "(edited)" halfway through.</summary>
+		internal static bool Applying { get; private set; }
+
+		/// <summary>Raised on the thread that made the change, after a preset was picked, saved, renamed or
+		/// deleted (not for a box changed by hand: that's the settings' own PropertyChanged).</summary>
+		internal static event Action Changed;
+
+		private static void RaiseChanged() => Changed?.Invoke();
+
+		/// <summary>The four built-ins, in drop-down order. Standard scan is the new-install defaults.</summary>
 		internal static IReadOnlyList<ScanPreset> BuiltIns(ApplicationSettingsBase settings)
 		{
 			var standard = Names.ToDictionary(name => name, name => Default(settings, name));
@@ -186,56 +203,69 @@ namespace InventoryKamera
 			All(settings).FirstOrDefault(p => SameName(p.Name, name));
 
 		// ---- The picked preset (the SelectedPreset setting) ----
+		// 1.10.0 step 3b (your change): there's no "Custom" entry. Boxes that come from no preset (settings from
+		// before 1.10.0 that match no built-in, or after the picked preset was deleted) show as Standard scan
+		// (edited); the boxes themselves aren't changed.
 
-		/// <summary>The picked preset's name, or Custom.</summary>
+		/// <summary>The picked preset's name as saved (Standard scan when none is saved).</summary>
 		internal static string Selected(ApplicationSettingsBase settings)
 		{
 			var name = settings["SelectedPreset"] as string;
-			return string.IsNullOrEmpty(name) ? Custom : name;
+			return string.IsNullOrEmpty(name) ? Standard : name;
 		}
 
 		/// <summary>Sets every scan setting to the preset's values and remembers it as picked.</summary>
 		internal static void Apply(ScanPreset preset, ApplicationSettingsBase settings)
 		{
 			var changed = Names.Where(name => !Equals(settings[name], preset.Values[name])).ToList();
-			foreach (var name in changed) settings[name] = preset.Values[name];
-			settings["SelectedPreset"] = preset.Name;
-			settings.Save();
+			bool was = Applying;
+			Applying = true;
+			try
+			{
+				settings["SelectedPreset"] = preset.Name;
+				foreach (var name in changed) settings[name] = preset.Values[name];
+				settings.Save();
+			}
+			finally { Applying = was; }
 			Logger.Info("Scan preset \"{0}\" picked ({1})", preset.Name, changed.Count == 0 ? "nothing changed" : string.Join(", ", changed));
+			RaiseChanged();
 		}
 
-		/// <summary>Picks Custom: the boxes stay as they are.</summary>
-		internal static void PickCustom(ApplicationSettingsBase settings)
+		/// <summary>Puts the picked preset's boxes back (after "(edited)").</summary>
+		internal static void Reset(ApplicationSettingsBase settings) => Apply(Picked(settings), settings);
+
+		/// <summary>The picked preset, as saved in the list (its own spelling); Standard scan when the saved
+		/// pick doesn't exist.</summary>
+		internal static ScanPreset Picked(ApplicationSettingsBase settings) =>
+			Find(settings, Selected(settings)) ?? BuiltIns(settings)[0];
+
+		/// <summary>True when a box differs from the picked preset ("Standard scan (edited)"). Changing it back
+		/// makes this false again.</summary>
+		internal static bool IsEdited(ApplicationSettingsBase settings) => !Matches(Picked(settings), settings);
+
+		/// <summary>What a picker shows: "Standard scan" or "Weekly 5★ (edited)".</summary>
+		internal static string ShownName(ApplicationSettingsBase settings)
 		{
-			settings["SelectedPreset"] = Custom;
-			settings.Save();
+			var picked = Picked(settings);
+			return picked.Name + (Matches(picked, settings) ? "" : " " + EditedSuffix);
 		}
 
-		/// <summary>True when a preset is picked and a box has been changed since ("Standard scan (edited)").
-		/// Custom is never edited. Changing a box back makes this false again.</summary>
-		internal static bool IsEdited(ApplicationSettingsBase settings)
-		{
-			var name = Selected(settings);
-			if (SameName(name, Custom)) return false;
-			var preset = Find(settings, name);
-			return preset != null && !Matches(preset, settings);
-		}
-
-		/// <summary>The built-in the settings match exactly, or Custom.</summary>
+		/// <summary>The built-in the settings match exactly, or Standard scan (shown edited).</summary>
 		internal static string MatchingBuiltIn(ApplicationSettingsBase settings) =>
-			BuiltIns(settings).FirstOrDefault(p => Matches(p, settings))?.Name ?? Custom;
+			BuiltIns(settings).FirstOrDefault(p => Matches(p, settings))?.Name ?? Standard;
 
 		/// <summary>Once per launch, before any window: settings from before 1.10.0 (no SelectedPreset) open on
-		/// the built-in they match exactly, else Custom, so nothing changes under them. A new install has the
-		/// defaults, which are Standard scan. A picked preset that no longer exists becomes Custom. No scan
-		/// setting is changed here. Returns what was picked, or null when the saved pick stays.</summary>
+		/// the built-in they match exactly, else on Standard scan (edited), so nothing changes under them. A new
+		/// install has the defaults, which are Standard scan. A picked preset that no longer exists (or a
+		/// "Custom" pick from a 1.10.0 test build) becomes Standard scan. No scan setting is changed here.
+		/// Returns what was picked, or null when the saved pick stays.</summary>
 		internal static string PickAtStartup(ApplicationSettingsBase settings)
 		{
 			var saved = settings["SelectedPreset"] as string;
 			string pick;
 			if (string.IsNullOrEmpty(saved)) pick = MatchingBuiltIn(settings);
-			else if (SameName(saved, Custom) || Find(settings, saved) != null) return null;
-			else pick = Custom;
+			else if (Find(settings, saved) != null) return null;
+			else pick = Standard;
 			settings["SelectedPreset"] = pick;
 			settings.Save();
 			return pick;
@@ -246,8 +276,11 @@ namespace InventoryKamera
 		internal static bool SameName(string a, string b) =>
 			string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
 
+		// The four built-ins, and the list's two headings.
 		private static bool IsReserved(string name) =>
-			SameName(name, Custom) || new[] { Standard, Full, Optimizer, Nothing }.Any(b => SameName(b, name));
+			new[] { Standard, Full, Optimizer, Nothing, DefaultHeading, CustomHeading }.Any(b => SameName(b, name));
+
+		private static bool IsBuiltIn(string name) => new[] { Standard, Full, Optimizer, Nothing }.Any(b => SameName(b, name));
 
 		/// <summary>Why a name can't be used for one of your presets, or null when it can. renaming: the preset
 		/// being renamed, which may keep its own name in another case.</summary>
@@ -256,7 +289,7 @@ namespace InventoryKamera
 			var trimmed = (name ?? "").Trim();
 			if (trimmed.Length == 0) return "Type a name for the preset.";
 			if (trimmed.Length > MaxNameLength) return $"Use {MaxNameLength} characters or fewer.";
-			if (IsReserved(trimmed)) return $"\"{trimmed}\" is a built-in name. Pick another.";
+			if (IsReserved(trimmed)) return $"\"{trimmed}\" is a name the app uses. Pick another.";
 			if (trimmed.EndsWith(EditedSuffix, StringComparison.OrdinalIgnoreCase)) return $"A name can't end in \"{EditedSuffix}\".";
 			if (Customs(settings).Any(p => SameName(p.Name, trimmed) && !SameName(p.Name, renaming)))
 				return $"You already have a preset named \"{trimmed}\".";
@@ -274,6 +307,7 @@ namespace InventoryKamera
 			settings["SelectedPreset"] = preset.Name;
 			settings.Save();
 			Logger.Info("Scan preset \"{0}\" saved", preset.Name);
+			RaiseChanged();
 			return null;
 		}
 
@@ -283,12 +317,13 @@ namespace InventoryKamera
 		{
 			var customs = Customs(settings).ToList();
 			int i = customs.FindIndex(p => SameName(p.Name, name));
-			if (i < 0) return IsReserved(name) ? "Built-in presets can't be changed." : $"There's no preset named \"{name}\".";
+			if (i < 0) return IsBuiltIn(name) ? "Default presets can't be changed." : $"There's no preset named \"{name}\".";
 			customs[i] = Capture(customs[i].Name, settings);
 			SaveCustoms(settings, customs);
 			settings["SelectedPreset"] = customs[i].Name;
 			settings.Save();
 			Logger.Info("Scan preset \"{0}\" overwritten", customs[i].Name);
+			RaiseChanged();
 			return null;
 		}
 
@@ -297,7 +332,7 @@ namespace InventoryKamera
 		{
 			var customs = Customs(settings).ToList();
 			int i = customs.FindIndex(p => SameName(p.Name, name));
-			if (i < 0) return IsReserved(name) ? "Built-in presets can't be renamed." : $"There's no preset named \"{name}\".";
+			if (i < 0) return IsBuiltIn(name) ? "Default presets can't be renamed." : $"There's no preset named \"{name}\".";
 			var problem = NameProblem(settings, newName, renaming: customs[i].Name);
 			if (problem != null) return problem;
 			var old = customs[i].Name;
@@ -309,21 +344,23 @@ namespace InventoryKamera
 				settings.Save();
 			}
 			Logger.Info("Scan preset \"{0}\" renamed to \"{1}\"", old, customs[i].Name);
+			RaiseChanged();
 			return null;
 		}
 
-		/// <summary>Deletes one of your presets. If it was picked, Custom is picked and the boxes stay as they
-		/// are. Returns the reason it can't, or null.</summary>
+		/// <summary>Deletes one of your presets. If it was picked, Standard scan is picked (shown edited unless
+		/// the boxes match it) and the boxes stay as they are. Returns the reason it can't, or null.</summary>
 		internal static string Delete(ApplicationSettingsBase settings, string name)
 		{
 			var customs = Customs(settings).ToList();
 			int i = customs.FindIndex(p => SameName(p.Name, name));
-			if (i < 0) return IsReserved(name) ? "Built-in presets can't be deleted." : $"There's no preset named \"{name}\".";
+			if (i < 0) return IsBuiltIn(name) ? "Default presets can't be deleted." : $"There's no preset named \"{name}\".";
 			var old = customs[i].Name;
 			customs.RemoveAt(i);
 			SaveCustoms(settings, customs);
-			if (SameName(Selected(settings), old)) PickCustom(settings);
 			Logger.Info("Scan preset \"{0}\" deleted", old);
+			if (SameName(Selected(settings), old)) { settings["SelectedPreset"] = Standard; settings.Save(); }
+			RaiseChanged();
 			return null;
 		}
 	}

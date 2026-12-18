@@ -30,7 +30,6 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual(Look.Classic, Looks.Shown(Look.Classic));
 			Assert.AreEqual(Look.Simple, Looks.Shown(Look.Simple), "Simple is built (step 3)");
 			Assert.AreEqual(Look.Advanced, Looks.Shown(Look.Advanced), "Advanced is built (step 4)");
-			Assert.AreEqual("More options: View → Advanced", Looks.MoreOptionsText);
 		}
 
 		[TestMethod]

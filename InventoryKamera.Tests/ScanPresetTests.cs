@@ -84,7 +84,7 @@ namespace InventoryKamera.Tests
 
 			var standard = builtIns[0].Values;
 			foreach (var name in ScanPresets.Names)
-				Assert.AreEqual(StandardSettings.Default(settings, name), standard[name], "Standard scan = new-install defaults: " + name);
+				Assert.AreEqual(ScanPresets.Default(settings, name), standard[name], "Standard scan = new-install defaults: " + name);
 			foreach (var name in new[] { "ScanWeapons", "ScanArtifacts", "ScanCharacters", "ScanCharDevItems", "ScanMaterials", "EquipWeapons", "EquipArtifacts" })
 				Assert.AreEqual(true, standard[name], name);
 			Assert.AreEqual(false, standard["ReadObtainDates"], "your pick: dates off");
@@ -135,10 +135,15 @@ namespace InventoryKamera.Tests
 				Assert.AreNotEqual(20m, ScanPresets.Find(settings, preset.Name).Values["MinimumArtifactLevel"], "the preset itself doesn't change");
 			}
 
-			ScanPresets.PickCustom(settings);
-			settings.ScanWeapons = !settings.ScanWeapons;
-			Assert.IsFalse(ScanPresets.IsEdited(settings), "Custom is never edited");
-			Assert.AreEqual("Custom", ScanPresets.Selected(settings));
+			// Reset puts the picked preset's boxes back.
+			var nothing = ScanPresets.BuiltIns(settings)[3];
+			ScanPresets.Apply(nothing, settings);
+			settings.ScanWeapons = true;
+			Assert.IsTrue(ScanPresets.IsEdited(settings));
+			ScanPresets.Reset(settings);
+			Assert.IsFalse(settings.ScanWeapons);
+			Assert.IsFalse(ScanPresets.IsEdited(settings));
+			Assert.AreEqual("Nothing", ScanPresets.ShownName(settings));
 		}
 
 		[TestMethod]
@@ -157,7 +162,7 @@ namespace InventoryKamera.Tests
 		}
 
 		[TestMethod]
-		public void OldSettingsFileLoadsUnchangedAndOpensOnCustom()
+		public void OldSettingsFileLoadsUnchangedAndOpensOnStandardScanEdited()
 		{
 			WriteOldFile(json =>
 			{
@@ -183,7 +188,8 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("", settings.ScanPresets, "no presets in an old file");
 			Assert.AreEqual("", settings.SelectedPreset, "no pick yet");
 
-			Assert.AreEqual("Custom", ScanPresets.PickAtStartup(settings));
+			Assert.AreEqual("Standard scan", ScanPresets.PickAtStartup(settings));
+			Assert.AreEqual("Standard scan (edited)", ScanPresets.ShownName(settings), "no Custom (your pick): Standard scan, edited");
 			Assert.AreEqual(false, settings.ScanMaterials);
 			Assert.AreEqual(true, settings.ReadObtainDates);
 			Assert.AreEqual(4m, settings.MinimumWeaponRarity);
@@ -195,8 +201,8 @@ namespace InventoryKamera.Tests
 			var after = JObject.Parse(File.ReadAllText(FilePath));
 			foreach (var property in before.Properties())
 				Assert.AreEqual(property.Value.ToString(), after[property.Name]?.ToString(), "unchanged on disk: " + property.Name);
-			Assert.AreEqual("Custom", (string)after["SelectedPreset"]);
-			Assert.IsNull(ScanPresets.PickAtStartup(Launch()), "the next launch keeps Custom");
+			Assert.AreEqual("Standard scan", (string)after["SelectedPreset"]);
+			Assert.IsNull(ScanPresets.PickAtStartup(Launch()), "the next launch keeps it");
 		}
 
 		[TestMethod]
@@ -212,17 +218,20 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("Nothing", ScanPresets.PickAtStartup(Launch()));
 
 			WriteOldFile(json => { foreach (var name in ScanPresets.Sections) json[name] = "False"; json["MinimumWeaponLevel"] = "40"; });
-			Assert.AreEqual("Custom", ScanPresets.PickAtStartup(Launch()), "one limit off: not exactly Nothing");
+			Assert.AreEqual("Standard scan", ScanPresets.PickAtStartup(Launch()), "one limit off: not exactly Nothing, so Standard scan (edited)");
 		}
 
 		[TestMethod]
-		public void APickThatNoLongerExistsBecomesCustom()
+		public void APickThatNoLongerExistsBecomesStandardScan()
 		{
-			WriteOldFile(json => { json["SelectedPreset"] = "Gone preset"; json["ScanMaterials"] = "False"; });
-			var settings = Launch();
-			Assert.AreEqual("Custom", ScanPresets.PickAtStartup(settings));
-			Assert.AreEqual(false, settings.ScanMaterials, "boxes left alone");
-			Assert.IsFalse(ScanPresets.IsEdited(settings));
+			foreach (var gone in new[] { "Gone preset", "Custom" })   // "Custom" from a 1.10.0 test build
+			{
+				WriteOldFile(json => { json["SelectedPreset"] = gone; json["ScanMaterials"] = "False"; });
+				var settings = Launch();
+				Assert.AreEqual("Standard scan", ScanPresets.PickAtStartup(settings), gone);
+				Assert.AreEqual(false, settings.ScanMaterials, "boxes left alone");
+				Assert.IsTrue(ScanPresets.IsEdited(settings), "shown as Standard scan (edited)");
+			}
 		}
 
 		[TestMethod]
@@ -255,7 +264,7 @@ namespace InventoryKamera.Tests
 			ScanPresets.Apply(ScanPresets.Find(settings, "weekly 5★"), settings);
 			AssertValues(customs[0], settings);
 
-			// Overwrite with a change; rename (pick follows); a second one; delete the picked one → Custom.
+			// Overwrite with a change; rename (pick follows); a second one; delete the picked one → Standard scan.
 			settings.NumOfCharToScan = 4;
 			Assert.IsTrue(ScanPresets.IsEdited(settings));
 			Assert.IsNull(ScanPresets.Overwrite(settings, "WEEKLY 5★"));
@@ -271,7 +280,7 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual(4, ScanPresets.Find(settings, "sunday").Values["NumOfCharToScan"], "overwrite kept");
 			Assert.AreEqual("No materials", ScanPresets.Selected(settings));
 			Assert.IsNull(ScanPresets.Delete(settings, "no MATERIALS"));
-			Assert.AreEqual("Custom", ScanPresets.Selected(settings), "deleting the picked one picks Custom");
+			Assert.AreEqual("Standard scan (edited)", ScanPresets.ShownName(settings), "deleting the picked one shows Standard scan (edited)");
 			Assert.AreEqual(false, settings.ScanMaterials, "boxes stay as they are");
 			Assert.AreEqual("sunday", ScanPresets.Customs(Launch()).Single().Name);
 		}
@@ -283,8 +292,8 @@ namespace InventoryKamera.Tests
 			Assert.IsNull(ScanPresets.SaveAs(settings, "My Preset"));
 			var refused = new[] {
 				("", "Type a name"), ("   ", "Type a name"), (null, "Type a name"),
-				("standard SCAN", "built-in"), ("custom", "built-in"), ("NOTHING", "built-in"),
-				("Full complete scan ", "built-in"), ("genshin optimizer update", "built-in"),
+				("standard SCAN", "the app uses"), ("custom", "the app uses"), ("DEFAULT", "the app uses"), ("NOTHING", "the app uses"),
+				("Full complete scan ", "the app uses"), ("genshin optimizer update", "the app uses"),
 				("my preset", "already have"), (" MY PRESET ", "already have"),
 				(new string('a', 41), "40 characters"), ("Weekly (edited)", "(edited)"),
 			};
@@ -300,7 +309,7 @@ namespace InventoryKamera.Tests
 
 			Assert.IsNull(ScanPresets.SaveAs(settings, "Other"));
 			StringAssert.Contains(ScanPresets.Rename(settings, "Other", "MY PRESET"), "already have");
-			StringAssert.Contains(ScanPresets.Rename(settings, "Other", "Nothing"), "built-in");
+			StringAssert.Contains(ScanPresets.Rename(settings, "Other", "Nothing"), "the app uses");
 			StringAssert.Contains(ScanPresets.Rename(settings, "Standard scan", "Mine"), "can't be renamed");
 			StringAssert.Contains(ScanPresets.Delete(settings, "Nothing"), "can't be deleted");
 			StringAssert.Contains(ScanPresets.Overwrite(settings, "Full complete scan"), "can't be changed");
@@ -333,7 +342,7 @@ namespace InventoryKamera.Tests
 				new JObject { ["name"] = "Lots", ["values"] = new JObject { ["NumOfCharToScan"] = "lots", ["SortByObtained"] = "10" } },
 				"not an object").ToString();
 			settings.SelectedPreset = "Someone's";   // startup looks the pick up through the whole list
-			Assert.AreEqual("Custom", ScanPresets.PickAtStartup(settings), "a bad list never crashes startup");
+			Assert.AreEqual("Standard scan", ScanPresets.PickAtStartup(settings), "a bad list never crashes startup");
 
 			var customs = ScanPresets.Customs(settings);
 			CollectionAssert.AreEqual(new[] { "Odd", "Lots" }, customs.Select(p => p.Name).ToArray());

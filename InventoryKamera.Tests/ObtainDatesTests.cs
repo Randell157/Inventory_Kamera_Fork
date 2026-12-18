@@ -181,58 +181,5 @@ namespace InventoryKamera.Tests
 				UserInterface.Init(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 			}
 		}
-
-		// Found by the step 4 review: a zoom puts the controls back where they were at the first zoom; the
-		// "Use standard settings" link, outside the flow, must still end up on the Materials row.
-		[TestMethod]
-		public void UseStandardStaysOnTheMaterialsRowThroughZoomsAndChanges()
-		{
-			var isolation = new MaterialQuantityTests();
-			isolation.IsolateSettingsDataAndLogs();
-			try
-			{
-				AppStartup.PrepareSettings();
-				var settings = Properties.Settings.Default;
-				settings.MinimumWeaponRarity = 4;   // not standard, so the link shows
-				using (var simple = new SimpleForm())
-				{
-					SimpleLookTests.Bind(simple);
-					// No ShowSummaries here: setting changes place the link themselves, and after a zoom only the
-					// window's own Zoomed does, which is what this checks.
-					void Check(string when)
-					{
-						var link = simple.UseStandard;
-						var group = link.Parent;
-						var materials = group.RectangleToClient(simple.Materials.Parent.RectangleToScreen(simple.Materials.Bounds));
-						int linkMiddle = link.Top + link.Height / 2, rowMiddle = materials.Top + materials.Height / 2;
-						Assert.IsTrue(Math.Abs(linkMiddle - rowMiddle) <= 2, $"{when}: link {link.Bounds} on the Materials row {materials}");
-						Assert.IsFalse(link.Bounds.IntersectsWith(materials), $"{when}: link {link.Bounds} clear of the Materials box {materials}");
-						foreach (Control c in simple.Materials.Parent.Controls)
-						{
-							if (c == simple.Materials || !SetVisible(c)) continue;
-							var r = group.RectangleToClient(c.Parent.RectangleToScreen(c.Bounds));
-							Assert.IsFalse(link.Bounds.IntersectsWith(r), $"{when}: link {link.Bounds} over {c.Text} {r}");
-						}
-					}
-
-					Check("at first");
-					settings.ScanCharacters = false;
-					Check("Characters unticked");
-					Zoom.Set(simple, 125);
-					Check("zoomed with Characters unticked");
-					settings.ScanCharacters = true;
-					Check("Characters ticked again");
-					Zoom.Set(simple, 150);
-					Check("zoomed again with Characters ticked");
-					Zoom.Set(simple, 100);
-					Check("back to 100%");
-				}
-			}
-			finally
-			{
-				isolation.RestoreGlobalsAndRemoveOwnSandbox();
-				UserInterface.Init(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-			}
-		}
 	}
 }

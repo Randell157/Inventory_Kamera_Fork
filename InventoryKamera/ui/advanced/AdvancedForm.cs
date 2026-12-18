@@ -42,6 +42,7 @@ namespace InventoryKamera
 		private readonly TextBox gearText = new TextBox(), characterText = new TextBox();
 		internal readonly TextBox ErrorLog = new TextBox();
 		private readonly ToolTip tips = new ToolTip();
+		internal PresetPicker Presets { get; private set; }
 		private bool listening;
 
 		// Leaving one of these empty fills its default back in (not the Traveler's: empty there means
@@ -126,9 +127,13 @@ namespace InventoryKamera
 		private static void Bind(Control control, string property, string setting) =>
 			control.DataBindings.Add(new Binding(property, Properties.Settings.Default, setting, true, DataSourceUpdateMode.OnPropertyChanged));
 
+		// 1.10.0 (mockup "presets" 1A / 2A): the Preset row on top. Its 27 px came from rows 31 → 27 px apart here,
+		// 3 px gaps between the boxes and a shorter Custom names box (your pick), so the window keeps 864 × 561
+		// and 175 % still fits 1080p.
 		private void BuildScanGroup()
 		{
-			var group = Group("Scan", new Rectangle(Left_, 30, 540, 144));
+			var group = Group("Scan", new Rectangle(Left_, 30, 540, 158));
+			Presets = new PresetPicker(this, group, 10, 18, 520, tips, buttons: true);   // 4A: the actions as buttons
 			int x = 10;
 			foreach (var (box, text, setting) in new[] {
 				(Weapons, "Weapons", "ScanWeapons"), (Artifacts, "Artifacts", "ScanArtifacts"), (Characters, "Characters", "ScanCharacters"),
@@ -136,16 +141,16 @@ namespace InventoryKamera
 			{
 				box.Text = text;
 				box.AutoSize = true;
-				box.Location = new Point(x, 22);
+				box.Location = new Point(x, 48);
 				Bind(box, "Checked", setting);
 				group.Controls.Add(box);
 				x += text.Length * 7 + 34;
 			}
 			tips.SetToolTip(DevItems, TipText.DevItems);
 
-			var delayLabel = Caption(group, "Delay per item", 10, 55);
+			var delayLabel = Caption(group, "Delay per item", 10, 77);
 			ScanSpeed.DropDownStyle = ComboBoxStyle.DropDownList;
-			ScanSpeed.SetBounds(110, 51, 190, 23);
+			ScanSpeed.SetBounds(110, 73, 190, 23);
 			ScanSpeed.AccessibleName = "Delay per item";
 			for (int i = 0; i < ScanSpeeds.ChoiceCount; i++) ScanSpeed.Items.Add(ScanSpeeds.ItemText(ScanSpeeds.StepAt(i)));
 			ScanSpeed.SelectedIndexChanged += (s, e) =>
@@ -157,22 +162,22 @@ namespace InventoryKamera
 				SpeedTips.ShowCurrent(step);
 			};
 			group.Controls.Add(ScanSpeed);
-			scanSpeedHint.SetBounds(306, 55, 220, 18);
+			scanSpeedHint.SetBounds(306, 77, 220, 18);
 			scanSpeedHint.ForeColor = UserInterface.OkColor;
 			group.Controls.Add(scanSpeedHint);
 			SpeedTips = new ScanSpeedTips(ScanSpeed, delayLabel, scanSpeedHint);
 
-			Caption(group, "Save exports to", 10, 86);
-			OutputPath.SetBounds(110, 83, 316, 23);
+			Caption(group, "Save exports to", 10, 104);
+			OutputPath.SetBounds(110, 101, 316, 23);
 			Bind(OutputPath, "Text", "OutputPath");
 			group.Controls.Add(OutputPath);
-			var browse = new Button { Text = "Browse…", Bounds = new Rectangle(432, 82, 96, 25) };
+			var browse = new Button { Text = "Browse…", Bounds = new Rectangle(432, 100, 96, 25) };
 			browse.Click += (s, e) => { var folder = ScanWindows.PickFolder(OutputPath.Text); if (folder != null) OutputPath.Text = folder; };
 			group.Controls.Add(browse);
 
 			LogScreenshots.Text = "Log all screenshots";
 			LogScreenshots.AutoSize = true;
-			LogScreenshots.Location = new Point(10, 114);
+			LogScreenshots.Location = new Point(10, 128);
 			Bind(LogScreenshots, "Checked", "LogScreenshots");
 			tips.SetToolTip(LogScreenshots, TipText.LogScreenshots);
 			group.Controls.Add(LogScreenshots);
@@ -203,7 +208,7 @@ namespace InventoryKamera
 
 		private void BuildWeaponsGroup()
 		{
-			var group = weaponsGroup = Group("Weapons", new Rectangle(Left_, 180, Half, 116));
+			var group = weaponsGroup = Group("Weapons", new Rectangle(Left_, 191, Half, 116));
 			RarityAndLevel(group, WeaponRarity, "MinimumWeaponRarity", "weapon", WeaponLevel, WeaponLevelNote, "MinimumWeaponLevel", 1, 90, AdvancedText.WeaponLevel);
 			EquipWeapons.Text = "Equip weapons to their owners";
 			EquipWeapons.AutoSize = true;
@@ -215,7 +220,7 @@ namespace InventoryKamera
 
 		private void BuildArtifactsGroup()
 		{
-			var group = artifactsGroup = Group("Artifacts", new Rectangle(Left_ + Half + 10, 180, Half, 204));
+			var group = artifactsGroup = Group("Artifacts", new Rectangle(Left_ + Half + 10, 191, Half, 204));
 			RarityAndLevel(group, ArtifactRarity, "MinimumArtifactRarity", "artifact", ArtifactLevel, ArtifactLevelNote, "MinimumArtifactLevel", 0, 20, AdvancedText.ArtifactLevel);
 			Caption(group, "Pages to scan", 10, 90);
 			ArtifactPages.Location = new Point(10, 110);
@@ -233,7 +238,7 @@ namespace InventoryKamera
 
 		private void BuildCharactersGroup()
 		{
-			var group = charactersGroup = Group("Characters", new Rectangle(Left_, 302, Half, 80));
+			var group = charactersGroup = Group("Characters", new Rectangle(Left_, 310, Half, 80));
 			CharacterCount.Location = new Point(10, 22);
 			CharacterCount.AccessibleName = "Characters to scan";
 			Bind(CharacterCount, "Value", "NumOfCharToScan");
@@ -245,7 +250,7 @@ namespace InventoryKamera
 		// and so is never greyed with that box. The checkbox, with its note under it.
 		private void BuildObtainDatesGroup()
 		{
-			var group = obtainDatesGroup = Group("Obtain dates", new Rectangle(Left_, 388, Half, 68));
+			var group = obtainDatesGroup = Group("Obtain dates", new Rectangle(Left_, 398, Half, 68));
 			ObtainDates.Text = ObtainDatesText.Label;
 			ObtainDates.AutoSize = true;
 			ObtainDates.Location = new Point(10, 20);
@@ -261,7 +266,7 @@ namespace InventoryKamera
 		// the same pattern (checkbox + green note). Works on its own, so it's never greyed with another box.
 		private void BuildCurrencyGroup()
 		{
-			var group = currencyGroup = Group(CurrencyText.GroupTitle, new Rectangle(Left_ + Half + 10, 388, Half, 68));
+			var group = currencyGroup = Group(CurrencyText.GroupTitle, new Rectangle(Left_ + Half + 10, 398, Half, 68));
 			Currency.Text = CurrencyText.Label;
 			Currency.AutoSize = true;
 			Currency.Location = new Point(10, 20);
@@ -274,8 +279,8 @@ namespace InventoryKamera
 
 		private void BuildNamesGroup()
 		{
-			var group = namesGroup = Group("Custom names", new Rectangle(Left_, 462, 540, 90));
-			var places = new[] { ("Traveler", 10, 26), ("Wanderer", 280, 26), ("Mannequin (f)", 10, 58), ("Mannequin (m)", 280, 58) };
+			var group = namesGroup = Group("Custom names", new Rectangle(Left_, 469, 540, 84));
+			var places = new[] { ("Traveler", 10, 24), ("Wanderer", 280, 24), ("Mannequin (f)", 10, 54), ("Mannequin (m)", 280, 54) };
 			var names = Names;
 			for (int i = 0; i < names.Length; i++)
 			{
@@ -481,6 +486,7 @@ namespace InventoryKamera
 		// Greyed while a scan runs, and while nothing is ticked (1.8.0).
 		private void ShowScanButton()
 		{
+			Presets?.Refresh();   // greyed during a scan
 			if (ScanSession.IsRunning) return;   // "Scanning…" until ScanStopped
 			bool any = ScanSections.AnythingToScan(Settings);
 			scan.Enabled = any;
@@ -556,6 +562,7 @@ namespace InventoryKamera
 			scan.Enabled = false;
 			scan.Text = "Scanning…";
 			OpenOptimizer.Enabled = false;
+			Presets.Refresh();
 			ShowScan();
 		}
 
@@ -609,6 +616,7 @@ namespace InventoryKamera
 				Settings.PropertyChanged -= SettingChanged;
 				highlightTimer.Dispose();
 				SpeedTips?.Dispose();
+				Presets?.Dispose();
 				tips.Dispose();
 			}
 			base.Dispose(disposing);

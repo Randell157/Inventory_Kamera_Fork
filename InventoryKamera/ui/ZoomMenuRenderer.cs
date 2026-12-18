@@ -38,7 +38,10 @@ namespace InventoryKamera
 
 		protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
 		{
-			if (dark) e.TextColor = e.Item.Enabled ? Theme.Dark.Text : Theme.Dark.Gray;
+			// 1.10.0: the presets' blue Save changes and red Delete keep their colour, as its dark partner.
+			if (dark) e.TextColor = !e.Item.Enabled ? Theme.Dark.Gray
+				: e.Item.ForeColor.ToArgb() == PresetMenu.SaveColour.ToArgb() || e.Item.ForeColor.ToArgb() == PresetMenu.DeleteColour.ToArgb() ? Theme.DarkFore(e.Item.ForeColor) ?? Theme.Dark.Text
+				: Theme.Dark.Text;
 			base.OnRenderItemText(e);
 		}
 

@@ -1,8 +1,8 @@
 namespace InventoryKamera
 {
 	// 1.8.0: the tooltip texts shared by the looks, reworded to say plainly what each option does,
-	// one idea per line, and the same in every look. (Obtain dates: ObtainDatesText; standard settings:
-	// StandardSettings.Tip; scan speed: ScanSpeeds.TooltipText.)
+	// one idea per line, and the same in every look. (Obtain dates: ObtainDatesText; scan presets:
+	// PresetText; scan speed: ScanSpeeds.TooltipText.)
 	internal static class TipText
 	{
 		// Windows hides a tooltip after 5 seconds by default, too soon for a few lines.
