@@ -189,30 +189,39 @@ namespace InventoryKamera
 				button.Text = UpdateNotice.ButtonText(UpdateNotice.Last, UpdateNotice.App, UpdateNotice.Data);
 				button.ToolTipText = any ? UpdateNotice.StatusText + " · open Updates" : null;
 				button.Visible = any;
-				updates.Image = any ? DotImage(updates.Font.Height / 2) : null;
+				var p = Theme.PaletteFor(window);
+				updates.Image = any ? DotImage(updates.Font.Height / 2, p != null && p.IsGachaSavior ? p.Accent : Dot) : null;
 				updates.ToolTipText = any ? UpdateNotice.StatusText : null;
 			}
 			Action changed = () => { if (window.InvokeRequired) window.BeginInvoke((MethodInvoker)Show); else Show(); };   // the check finishes on another thread
 			UpdateNotice.Changed += changed;
-			window.FormClosed += (s, e) => UpdateNotice.Changed -= changed;
+			Theme.Changed += changed;
+			window.FormClosed += (s, e) => { UpdateNotice.Changed -= changed; Theme.Changed -= changed; };
 			Show();
 			return button;
 		}
 
-		// White bold text on Windows accent blue (5.6:1), drawn over whatever the menu drew for the item.
+		// White bold text on Windows accent blue (5.6:1), or active Gacha Savior menu-bar gold pill.
 		private static void PaintButton(ToolStripMenuItem button, Graphics g)
 		{
+			var p = Theme.PaletteFor(button.Owner);
+			bool gs = p != null && p.IsGachaSavior;
 			var box = new Rectangle(2, 2, button.Width - 4, button.Height - 4);
-			var back = button.Pressed ? Down : button.Selected ? Hover : Dot;
-			using (var parent = new SolidBrush(button.Owner?.BackColor ?? SystemColors.Menu)) g.FillRectangle(parent, 0, 0, button.Width, button.Height);
+			var fill = gs
+				? (p.IsDarkWindow
+					? (button.Pressed ? p.PrimaryDown : button.Selected ? p.PrimaryHover : p.Primary)
+					: (button.Pressed ? Color.FromArgb(184, 154, 92) : button.Selected ? Color.FromArgb(227, 194, 122) : p.MenuBarLine))
+				: (button.Pressed ? Down : button.Selected ? Hover : Dot);
+			var textColor = gs ? (p.IsDarkWindow ? p.PrimaryText : p.MenuBack) : Color.White;
+			using (var parent = new SolidBrush(p?.MenuBack ?? (button.Owner?.BackColor ?? SystemColors.Menu))) g.FillRectangle(parent, 0, 0, button.Width, button.Height);
 			g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-			using (var path = Rounded(box, Math.Max(3, button.Height / 6)))
-			using (var brush = new SolidBrush(back))
+			using (var path = Rounded(box, gs ? 0 : Math.Max(3, button.Height / 6)))
+			using (var brush = new SolidBrush(fill))
 				g.FillPath(brush, path);
 			using (var bold = new Font(button.Font, FontStyle.Bold))
 			{
 				var font = TextRenderer.MeasureText(button.Text, bold).Width <= box.Width ? bold : button.Font;
-				TextRenderer.DrawText(g, button.Text, font, box, Color.White,
+				TextRenderer.DrawText(g, button.Text, font, box, textColor,
 					TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
 			}
 		}
@@ -220,6 +229,7 @@ namespace InventoryKamera
 		private static System.Drawing.Drawing2D.GraphicsPath Rounded(Rectangle r, int radius)
 		{
 			var path = new System.Drawing.Drawing2D.GraphicsPath();
+			if (radius <= 0) { path.AddRectangle(r); return path; }
 			int d = radius * 2;
 			path.AddArc(r.Left, r.Top, d, d, 180, 90);
 			path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
@@ -229,12 +239,12 @@ namespace InventoryKamera
 			return path;
 		}
 
-		private static Bitmap DotImage(int size)
+		private static Bitmap DotImage(int size, Color color)
 		{
 			size = Math.Max(6, size);
 			var bitmap = new Bitmap(size + 2, size + 2);
 			using (var g = Graphics.FromImage(bitmap))
-			using (var brush = new SolidBrush(Dot))
+			using (var brush = new SolidBrush(color))
 			{
 				g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
 				g.FillEllipse(brush, 1, 1, size, size);

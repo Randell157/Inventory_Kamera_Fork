@@ -130,8 +130,8 @@ namespace InventoryKamera
 		protected override void OnPaint(PaintEventArgs e)
 		{
 			base.OnPaint(e);
-			bool dark = Theme.IsDarkFor(this);   // 1.8.0: palette A's stars in dark mode
-			Color on = dark ? Theme.Dark.StarOn : On, onDisabled = dark ? Theme.Dark.StarOnDisabled : OnDisabled, off = dark ? Theme.Dark.StarOff : Off;
+			var p = Theme.PaletteFor(this);   // 1.8.0 / 1.10.0: themed stars
+			Color on = p != null ? p.StarOn : On, onDisabled = p != null ? p.StarOnDisabled : OnDisabled, off = p != null ? p.StarOff : Off;
 			using (var stars = StarFont)
 			{
 				for (int i = 0; i < Stars; i++)
@@ -140,11 +140,11 @@ namespace InventoryKamera
 			}
 			var textBox = new Rectangle(StarBounds(Stars).Left + 4, 0, Width - StarBounds(Stars).Left - 4, Height);
 			using (var text = TextFont)
-				TextRenderer.DrawText(e.Graphics, AdvancedText.Rarity(value), text, textBox, Enabled ? ForeColor : dark ? Theme.Dark.Gray : SystemColors.GrayText, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+				TextRenderer.DrawText(e.Graphics, AdvancedText.Rarity(value), text, textBox, Enabled ? ForeColor : p != null ? p.Gray : SystemColors.GrayText, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
 			if (Focused && ShowFocusCues)
 			{
 				var focus = new Rectangle(0, 0, StarBounds(Stars).Left, Height);
-				if (dark) ControlPaint.DrawFocusRectangle(e.Graphics, focus, Theme.Dark.Text, BackColor);
+				if (p != null) ControlPaint.DrawFocusRectangle(e.Graphics, focus, p.IsGachaSavior ? p.Accent : p.Text, BackColor);
 				else ControlPaint.DrawFocusRectangle(e.Graphics, focus);
 			}
 		}

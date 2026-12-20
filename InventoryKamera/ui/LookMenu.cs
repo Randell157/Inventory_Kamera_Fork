@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -32,23 +33,35 @@ namespace InventoryKamera
 			}
 			view.DropDownItems.Add(zoom);
 
-			// 1.8.0: Light / Dark / Match Windows, for Simple and Advanced (Classic keeps its own look).
-			if (current != Look.Classic)
+			// 1.8.0: Light / Dark / Match Windows.
+			// 1.10.0: Gacha Savior light and dark added in all three looks (Classic takes their colours only).
+			var theme = new ToolStripMenuItem("Theme");
+			foreach (var choice in new[] { ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.MatchWindows })
 			{
-				var theme = new ToolStripMenuItem("Theme");
-				foreach (var choice in new[] { ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.MatchWindows })
-				{
-					var item = new ToolStripMenuItem(Theme.MenuText(choice)) { Tag = choice };
-					item.Click += (s, e) => Theme.Set(choice);
-					theme.DropDownItems.Add(item);
-				}
-				theme.DropDownOpening += (s, e) =>
-				{
-					foreach (ToolStripMenuItem item in theme.DropDownItems) item.Checked = (ThemeChoice)item.Tag == Theme.Choice;
-				};
-				view.DropDownItems.Add(new ToolStripSeparator());
-				view.DropDownItems.Add(theme);
+				var item = new ToolStripMenuItem(Theme.MenuText(choice)) { Tag = choice };
+				item.Click += (s, e) => Theme.Set(choice);
+				theme.DropDownItems.Add(item);
 			}
+			theme.DropDownItems.Add(new ToolStripSeparator());
+			foreach (var choice in new[] { ThemeChoice.GachaSaviorLight, ThemeChoice.GachaSaviorDark })
+			{
+				var item = new ToolStripMenuItem(Theme.MenuText(choice)) { Tag = choice, Padding = new Padding(0, 0, 14, 0) };
+				item.Click += (s, e) => Theme.Set(choice);
+				theme.DropDownItems.Add(item);
+			}
+			theme.DropDownOpening += (s, e) =>
+			{
+				int padRight = (int)Math.Round(16 * Zoom.Current(window) / 100f);
+				foreach (var item in theme.DropDownItems.OfType<ToolStripMenuItem>())
+				{
+					var choice = (ThemeChoice)item.Tag;
+					item.Checked = choice == Theme.Choice;
+					if (choice == ThemeChoice.GachaSaviorLight || choice == ThemeChoice.GachaSaviorDark)
+						item.Padding = new Padding(0, 0, padRight, 0);
+				}
+			};
+			view.DropDownItems.Add(new ToolStripSeparator());
+			view.DropDownItems.Add(theme);
 
 			view.DropDownOpening += (s, e) =>
 			{

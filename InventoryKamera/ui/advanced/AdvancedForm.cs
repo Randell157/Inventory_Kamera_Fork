@@ -80,7 +80,7 @@ namespace InventoryKamera
 			ShowScanSpeed();
 			ShowSections();
 			Theme.Register(tips, this);
-			Theme.Attach(this);   // 1.8.0: dark mode
+			Theme.Attach(this, ApplyThemeExtras);   // 1.8.0 / 1.10.0: dark mode and Gacha Savior themes
 		}
 
 		#region Building the window
@@ -306,6 +306,7 @@ namespace InventoryKamera
 			scan.SetBounds(Right_, 34, RightWidth, 40);
 			scan.FlatStyle = FlatStyle.Flat;
 			scan.FlatAppearance.BorderSize = 0;
+			scan.FlatAppearance.BorderColor = Color.Empty;
 			scan.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 117, 197);
 			scan.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 84, 166);
 			scan.EnabledChanged += (s, e) => StyleScanButton();
@@ -408,8 +409,9 @@ namespace InventoryKamera
 		{
 			EndHighlight();
 			Highlighted = GroupFor(section);
-			Highlighted.BackColor = HighlightFill;
-			if (Highlighted is ThemedGroupBox themed) themed.Outline = Theme.Dark.Accent;   // used only while dark
+			var p = Theme.PaletteFor(Highlighted);
+			Highlighted.BackColor = p != null ? p.Highlight : HighlightFill;
+			if (Highlighted is ThemedGroupBox themed) themed.Outline = p != null ? p.Accent : Theme.Dark.Accent;
 			Highlighted.Invalidate();
 			ActiveControl = section == Section.Weapons ? WeaponRarity
 				: section == Section.Artifacts ? (Control)ArtifactRarity
@@ -450,11 +452,36 @@ namespace InventoryKamera
 
 		#endregion Highlight (Simple's "Change" links)
 
-		// White on blue (5.6:1); greyed while a scan runs.
+		// White on blue (5.6:1), or Gacha Savior primary CTA; greyed while a scan runs or nothing is ticked.
 		private void StyleScanButton()
 		{
+			var p = Theme.PaletteFor(this);
+			if (p != null && p.IsGachaSavior)
+			{
+				scan.BackColor = scan.Enabled ? p.Primary : p.ButtonOff;
+				scan.ForeColor = scan.Enabled ? p.PrimaryText : p.DisabledText;
+				scan.FlatAppearance.BorderSize = scan.Enabled ? 0 : 1;
+				scan.FlatAppearance.BorderColor = p.Border;
+				scan.FlatAppearance.MouseOverBackColor = p.PrimaryHover;
+				scan.FlatAppearance.MouseDownBackColor = p.PrimaryDown;
+				return;
+			}
+			scan.FlatAppearance.BorderSize = 0;
+			scan.FlatAppearance.BorderColor = Color.Empty;
+			scan.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 117, 197);
+			scan.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 84, 166);
 			scan.BackColor = scan.Enabled ? Color.FromArgb(0, 103, 192) : Color.FromArgb(220, 220, 220);
 			scan.ForeColor = scan.Enabled ? Color.White : SystemColors.GrayText;
+		}
+
+		private void ApplyThemeExtras()
+		{
+			var p = Theme.PaletteFor(this);
+			StyleScanButton();
+			var noteColor = p != null && p.WarmStaticNotes ? p.Gray : UserInterface.OkColor;
+			foreach (var note in new[] { scanSpeedHint, WeaponLevelNote, ArtifactLevelNote, obtainDatesHint, currencyHint })
+				if (note != null) note.ForeColor = noteColor;
+			Presets?.ApplyTheme();
 		}
 
 		// The scan speed isn't a plain binding (the list is in choice order, Auto first).

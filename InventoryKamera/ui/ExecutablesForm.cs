@@ -11,6 +11,7 @@ namespace InventoryKamera.ui
         public ExecutablesForm()
         {
             InitializeComponent();
+            Theme.AttachDialogChrome(this);
             Theme.AttachPopup(this);   // 1.8.0: dark with Simple and Advanced
         }
 

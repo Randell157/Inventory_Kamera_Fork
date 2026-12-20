@@ -71,6 +71,15 @@ namespace InventoryKamera
             menuStrip1.ShowItemToolTips = true;   // a long preset name is cut in the bar; its tooltip has it whole
             DatabaseUpdateMenuItem.Text = "Updates…";
             UpdateMark.Attach(this, menuStrip1, DatabaseUpdateMenuItem);
+            foreach (var tip in new[] { ZeroMeansAllTooltips, equipWeaponToolTip, equipArtifactsToolTip, screenshotsToolTip, customNameToolTip })
+                Theme.Register(tip, this);
+            Theme.AttachClassic(this, StyleClassicExtras);   // 1.10.0: Gacha Savior colours only (keeps font & layout)
+        }
+
+        private void StyleClassicExtras()
+        {
+            foreach (var box in new[] { travelerNameTextBox, wandererNameTextBox, textBox1, textBox2 })
+                ValidateCustomName(box, EventArgs.Empty);
         }
 
         // The status, counters, images and error log of a scan show in this window's controls.
@@ -380,6 +389,8 @@ namespace InventoryKamera
 
             scanSpeedToolTip = new ToolTip(components) { AutoPopDelay = 30000 };
             scanChoiceToolTip = new ToolTip(components);
+            Theme.Register(scanSpeedToolTip, ScanSpeed_ComboBox);
+            Theme.Register(scanChoiceToolTip, ScanSpeed_ComboBox);
             ScanSpeed_ComboBox.Items.Clear();
             for (int i = 0; i < ScanSpeeds.ChoiceCount; i++) ScanSpeed_ComboBox.Items.Add(ScanSpeeds.ItemText(ScanSpeeds.StepAt(i)));
             // The slider has one step per drop-down choice, in the same order (Auto, Fastest … Slowest).
@@ -480,10 +491,25 @@ namespace InventoryKamera
         private void ScanSpeed_ComboBox_DrawItem(object sender, DrawItemEventArgs e)
         {
             if (e.Index < 0) return;
-            e.DrawBackground();
-            TextRenderer.DrawText(e.Graphics, ScanSpeed_ComboBox.Items[e.Index].ToString(), e.Font, e.Bounds, e.ForeColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            e.DrawFocusRectangle();
+            var p = Theme.PaletteFor(ScanSpeed_ComboBox);
+            if (p != null)
+            {
+                bool selected = (e.State & DrawItemState.Selected) != 0;
+                bool inBox = (e.State & DrawItemState.ComboBoxEdit) != 0;
+                using (var back = new SolidBrush(inBox ? ScanSpeed_ComboBox.BackColor : (selected ? p.MenuHover : p.MenuDrop)))
+                    e.Graphics.FillRectangle(back, e.Bounds);
+                if (!inBox && selected && p.IsGachaSavior)
+                    using (var accent = new SolidBrush(p.Accent)) e.Graphics.FillRectangle(accent, new Rectangle(e.Bounds.X, e.Bounds.Y, 2, e.Bounds.Height));
+                TextRenderer.DrawText(e.Graphics, ScanSpeed_ComboBox.Items[e.Index].ToString(), e.Font, e.Bounds, ScanSpeed_ComboBox.Enabled ? p.Text : p.Gray,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
+            else
+            {
+                e.DrawBackground();
+                TextRenderer.DrawText(e.Graphics, ScanSpeed_ComboBox.Items[e.Index].ToString(), e.Font, e.Bounds, e.ForeColor,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                e.DrawFocusRectangle();
+            }
 
             bool inOpenList = ScanSpeed_ComboBox.DroppedDown && (e.State & DrawItemState.ComboBoxEdit) == 0;
             if (inOpenList && (e.State & DrawItemState.Selected) != 0 && e.Index != shownChoiceTip)

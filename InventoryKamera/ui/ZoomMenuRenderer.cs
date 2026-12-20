@@ -6,83 +6,162 @@ using System.Windows.Forms;
 namespace InventoryKamera
 {
 	// 1.7.3: menu tick marks (View → Simple / Advanced / Classic, View → Zoom, Options …) grow with View → Zoom.
-	// Windows' tick is a 16 px picture; Zoom now makes each drop-down's tick area bigger, and there this draws
-	// the tick as lines that fill it, so it stays sharp. At 100 % it's Windows' own tick, unchanged.
-	// Set for the whole app in Program.Main (ToolStripManager.Renderer), so every menu uses it.
-	// 1.8.0: a dark one (DarkMenuColors) draws the menus of windows in dark mode (Theme).
+	// 1.8.0: dark mode renderer (DarkMenuColors).
+	// 1.10.0 step 4: parameterized by ThemePalette (supports Gacha Savior light/dark top bar, 1 px gold hairline,
+	// 2 px left accent bar on selected drop-down items, theme swatches in View → Theme, bold Save changes).
 	internal sealed class ZoomMenuRenderer : ToolStripProfessionalRenderer
 	{
-		private readonly bool dark;
+		private readonly ThemePalette palette;
 
 		internal ZoomMenuRenderer() { }
 
-		internal ZoomMenuRenderer(bool dark) : base(dark ? (ProfessionalColorTable)new DarkMenuColors() : new ProfessionalColorTable())
+		internal ZoomMenuRenderer(bool dark) : this(dark ? Theme.Palettes.WinDark : null) { }
+
+		internal ZoomMenuRenderer(ThemePalette palette) : base(palette != null ? (ProfessionalColorTable)new PaletteMenuColors(palette) : new ProfessionalColorTable())
 		{
-			this.dark = dark;
+			this.palette = palette;
 			RoundedEdges = false;
+		}
+
+		protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+		{
+			if (palette != null && palette.IsGachaSavior && e.ToolStrip is MenuStrip)
+			{
+				using (var pen = new Pen(palette.MenuBarLine))
+					e.Graphics.DrawLine(pen, 0, e.ToolStrip.Height - 1, e.ToolStrip.Width, e.ToolStrip.Height - 1);
+				return;
+			}
+			base.OnRenderToolStripBorder(e);
+		}
+
+		protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+		{
+			if (palette == null) { base.OnRenderMenuItemBackground(e); return; }
+			var rect = new Rectangle(Point.Empty, e.Item.Size);
+			bool topLevel = e.ToolStrip is MenuStrip;
+			if (topLevel)
+			{
+				var fill = (e.Item.Selected || e.Item.Pressed) && e.Item.Enabled ? palette.MenuBarHover : palette.MenuBack;
+				using (var brush = new SolidBrush(fill)) e.Graphics.FillRectangle(brush, rect);
+				return;
+			}
+			if (e.Item.Selected && e.Item.Enabled)
+			{
+				using (var brush = new SolidBrush(palette.MenuHover)) e.Graphics.FillRectangle(brush, rect);
+				if (palette.IsGachaSavior)
+				{
+					using (var accent = new SolidBrush(palette.Accent))
+						e.Graphics.FillRectangle(accent, new Rectangle(rect.X, rect.Y, 2, rect.Height));
+				}
+			}
+			else
+			{
+				using (var brush = new SolidBrush(palette.MenuDrop)) e.Graphics.FillRectangle(brush, rect);
+			}
 		}
 
 		protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
 		{
 			var box = e.ImageRectangle;
 			int normal = (int)Math.Round(16 * e.Graphics.DpiX / 96f);
-			if (!dark && (box.Width <= normal + 1 || !(e.Item is ToolStripMenuItem)))
+			if (palette == null && (box.Width <= normal + 1 || !(e.Item is ToolStripMenuItem)))
 			{
 				base.OnRenderItemCheck(e);
 				return;
 			}
-			// The blue checked square from the normal renderer (no picture), then the tick drawn into it.
-			base.OnRenderItemCheck(new ToolStripItemImageRenderEventArgs(e.Graphics, e.Item, null, box));
-			DrawTick(e.Graphics, box, e.Item.Enabled ? (dark ? Theme.Dark.Text : e.Item.ForeColor) : (dark ? Theme.Dark.Gray : SystemColors.GrayText));
+			if (palette == null)
+			{
+				base.OnRenderItemCheck(new ToolStripItemImageRenderEventArgs(e.Graphics, e.Item, null, box));
+				DrawTick(e.Graphics, box, e.Item.Enabled ? e.Item.ForeColor : SystemColors.GrayText);
+				return;
+			}
+			var tickColor = !e.Item.Enabled ? palette.Gray : palette.IsGachaSavior ? palette.Accent : palette.Text;
+			if (!palette.IsGachaSavior)
+				base.OnRenderItemCheck(new ToolStripItemImageRenderEventArgs(e.Graphics, e.Item, null, box));
+			DrawTick(e.Graphics, box, tickColor);
 		}
 
 		protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
 		{
-			// 1.10.0: the presets' blue Save changes and red Delete keep their colour, as its dark partner.
-			if (dark) e.TextColor = !e.Item.Enabled ? Theme.Dark.Gray
-				: e.Item.ForeColor.ToArgb() == PresetMenu.SaveColour.ToArgb() || e.Item.ForeColor.ToArgb() == PresetMenu.DeleteColour.ToArgb() ? Theme.DarkFore(e.Item.ForeColor) ?? Theme.Dark.Text
-				: Theme.Dark.Text;
-			base.OnRenderItemText(e);
+			bool topLevel = e.ToolStrip is MenuStrip;
+			if (palette != null)
+			{
+				if (topLevel)
+					e.TextColor = e.Item.Enabled ? palette.MenuBarText : palette.MenuBarDisabledText;
+				else
+					e.TextColor = !e.Item.Enabled ? palette.Gray
+						: e.Item.ForeColor.ToArgb() == PresetMenu.SaveColour.ToArgb() ? palette.Link
+						: e.Item.ForeColor.ToArgb() == PresetMenu.DeleteColour.ToArgb() ? palette.Error
+						: palette.Text;
+			}
+			bool makeBold = e.Item.Tag is string tag && tag == "bold" && e.Item.Enabled && e.TextFont != null && !e.TextFont.Bold;
+			if (makeBold)
+			{
+				using (var bold = new Font(e.TextFont, e.TextFont.Style | FontStyle.Bold))
+				{
+					e.TextFont = bold;
+					base.OnRenderItemText(e);
+				}
+			}
+			else base.OnRenderItemText(e);
+
+			// Small 2-color swatch on Gacha Savior theme menu choices (right side, leaving check column untouched).
+			if (!topLevel && e.Item.Tag is ThemeChoice choice && (choice == ThemeChoice.GachaSaviorLight || choice == ThemeChoice.GachaSaviorDark))
+			{
+				var sw = choice == ThemeChoice.GachaSaviorLight ? Theme.Palettes.GachaSaviorLight : Theme.Palettes.GachaSaviorDark;
+				int s = Math.Max(10, (int)Math.Round(e.TextFont != null ? e.TextFont.Height * 0.62f : 10 * e.Graphics.DpiX / 96f));
+				int x = e.Item.Width - s - 8;
+				int y = (e.Item.Height - s) / 2;
+				var border = palette != null ? palette.Border : Color.FromArgb(140, 140, 140);
+				using (var b1 = new SolidBrush(sw.SwatchBack)) e.Graphics.FillRectangle(b1, x, y, s / 2, s);
+				using (var b2 = new SolidBrush(sw.SwatchAccent)) e.Graphics.FillRectangle(b2, x + s / 2, y, s - s / 2, s);
+				using (var pen = new Pen(border)) e.Graphics.DrawRectangle(pen, x, y, s - 1, s - 1);
+			}
 		}
 
 		protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
 		{
-			if (dark) e.ArrowColor = e.Item == null || e.Item.Enabled ? Theme.Dark.Text : Theme.Dark.Gray;
+			if (palette != null)
+			{
+				bool topLevel = e.Item?.Owner is MenuStrip;
+				e.ArrowColor = e.Item == null || e.Item.Enabled
+					? (topLevel ? palette.MenuBarText : palette.Text)
+					: (topLevel ? palette.MenuBarDisabledText : palette.Gray);
+			}
 			base.OnRenderArrow(e);
 		}
 
-		// Palette A's menu colours (mockup "dark-mode").
-		private sealed class DarkMenuColors : ProfessionalColorTable
+		private sealed class PaletteMenuColors : ProfessionalColorTable
 		{
-			private static readonly Color Bar = Theme.Dark.MenuBack, Drop = Theme.Dark.MenuDrop, Hover = Theme.Dark.MenuHover, Line = Theme.Dark.Border;
-			public override Color MenuStripGradientBegin => Bar;
-			public override Color MenuStripGradientEnd => Bar;
-			public override Color ToolStripDropDownBackground => Drop;
-			public override Color ImageMarginGradientBegin => Drop;
-			public override Color ImageMarginGradientMiddle => Drop;
-			public override Color ImageMarginGradientEnd => Drop;
-			public override Color MenuBorder => Line;
-			public override Color MenuItemBorder => Hover;
-			public override Color MenuItemSelected => Hover;
-			public override Color MenuItemSelectedGradientBegin => Hover;
-			public override Color MenuItemSelectedGradientEnd => Hover;
-			public override Color MenuItemPressedGradientBegin => Drop;
-			public override Color MenuItemPressedGradientMiddle => Drop;
-			public override Color MenuItemPressedGradientEnd => Drop;
-			public override Color SeparatorDark => Line;
-			public override Color SeparatorLight => Line;
-			public override Color CheckBackground => Hover;
-			public override Color CheckSelectedBackground => Line;
-			public override Color CheckPressedBackground => Line;
-			public override Color ButtonSelectedHighlight => Hover;
-			public override Color ButtonSelectedBorder => Hover;
-			public override Color ToolStripBorder => Bar;
-			public override Color ToolStripGradientBegin => Bar;
-			public override Color ToolStripGradientMiddle => Bar;
-			public override Color ToolStripGradientEnd => Bar;
+			private readonly ThemePalette p;
+			internal PaletteMenuColors(ThemePalette palette) { p = palette; }
+			public override Color MenuStripGradientBegin => p.MenuBack;
+			public override Color MenuStripGradientEnd => p.MenuBack;
+			public override Color ToolStripDropDownBackground => p.MenuDrop;
+			public override Color ImageMarginGradientBegin => p.MenuDrop;
+			public override Color ImageMarginGradientMiddle => p.MenuDrop;
+			public override Color ImageMarginGradientEnd => p.MenuDrop;
+			public override Color MenuBorder => p.Border;
+			public override Color MenuItemBorder => p.MenuHover;
+			public override Color MenuItemSelected => p.MenuHover;
+			public override Color MenuItemSelectedGradientBegin => p.MenuHover;
+			public override Color MenuItemSelectedGradientEnd => p.MenuHover;
+			public override Color MenuItemPressedGradientBegin => p.MenuDrop;
+			public override Color MenuItemPressedGradientMiddle => p.MenuDrop;
+			public override Color MenuItemPressedGradientEnd => p.MenuDrop;
+			public override Color SeparatorDark => p.Border;
+			public override Color SeparatorLight => p.Border;
+			public override Color CheckBackground => p.MenuHover;
+			public override Color CheckSelectedBackground => p.Border;
+			public override Color CheckPressedBackground => p.Border;
+			public override Color ButtonSelectedHighlight => p.MenuHover;
+			public override Color ButtonSelectedBorder => p.MenuHover;
+			public override Color ToolStripBorder => p.MenuBack;
+			public override Color ToolStripGradientBegin => p.MenuBack;
+			public override Color ToolStripGradientMiddle => p.MenuBack;
+			public override Color ToolStripGradientEnd => p.MenuBack;
 		}
 
-		// The tick is about 15 % smaller than the square's inside (live 2026-11-22: the first one looked too big).
 		internal static void DrawTick(Graphics g, Rectangle box, Color color)
 		{
 			float x = box.X, y = box.Y, w = box.Width, h = box.Height;
@@ -99,10 +178,6 @@ namespace InventoryKamera
 			g.SmoothingMode = smoothing;
 		}
 
-		// A drop-down menu lays out its tick column, paddings and sub-menu arrow from the screen's DPI, not from
-		// ImageScalingSize: with only the tick area grown, the ticked square ran into the text (live 2026-11-22).
-		// Windows' own step for a DPI change (ResetScaling, not public) is used with "DPI × zoom", so the whole
-		// menu grows together and comes back exactly at 100 %. Without it (another .NET), menus keep their size.
 		private static readonly System.Reflection.MethodInfo resetScaling = typeof(ToolStripDropDownMenu).GetMethod(
 			"ResetScaling", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, new[] { typeof(int) }, null);
 

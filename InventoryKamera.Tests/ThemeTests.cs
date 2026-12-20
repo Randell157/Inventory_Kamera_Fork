@@ -387,5 +387,606 @@ namespace InventoryKamera.Tests
 			}
 			Theme.Set(ThemeChoice.Light);
 		}
+
+		// ---------------------------------------------------------------- 1.10.0 step 4: Gacha Savior themes
+
+		private static bool SetVisible(Control c) =>
+			(bool)typeof(Control).GetMethod("GetState", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(c, new object[] { 2 });
+
+		private static Dictionary<string, string> FontFamilies(Control root)
+		{
+			var all = new Dictionary<string, string>();
+			int n = 0;
+			void Walk(Control c, string path)
+			{
+				string key = path + "/" + c.GetType().Name + "#" + (n++);
+				all[key] = c.Font.FontFamily.Name;
+				foreach (Control child in c.Controls) Walk(child, key);
+			}
+			Walk(root, "");
+			return all;
+		}
+
+		private static UpdateResult SampleUpdateResult(bool appNew, bool dataNew) => new UpdateResult
+		{
+			CheckedAt = new DateTime(2026, 12, 19, 10, 0, 0),
+			Current = new Version(1, 10, 0),
+			LatestTag = appNew ? "v1.10.1" : "v1.10.0",
+			Published = new DateTime(2026, 12, 18),
+			Notes = "• Added Gacha Savior themes\n• Fixed a contrast detail\n• Tightened spacing",
+			ReleaseUrl = "https://github.com/Randell157/Inventory_Kamera_Fork/releases/latest",
+			AssetSize = 24_000_000,
+			DataLocal = new Version(7, 3),
+			DataRemote = dataNew ? new Version(7, 4) : new Version(7, 3),
+		};
+
+		private static ScanReport SampleScanReport() => new ScanReport
+		{
+			Exported = "Exported: 98 characters, 328 weapons, 1503 artifacts.",
+			Files = new List<string> { @"C:\Exports\genshinData_GOOD_2026_12_19_10_00.json", @"C:\Exports\genshinData_currency_2026_12_19_10_00.json" },
+			Errors = 2,
+			Currency = new Currency { Primogems = 19789, IntertwinedFate = 25, AcquaintFate = 119, Starglitter = 42, Stardust = 50 },
+			Since = new List<SinceLastScan.Line>
+			{
+				SinceLastScan.CompareGood(new DateTime(2026, 12, 3, 19, 33, 0),
+					new SinceLastScan.GoodCounts { Characters = 97, Weapons = 328, Artifacts = 1505, Materials = 628 },
+					new SinceLastScan.GoodCounts { Characters = 98, Weapons = 328, Artifacts = 1503, Materials = 628 }),
+			},
+			Now = new DateTime(2026, 12, 19, 10, 0, 0),
+		};
+
+		private static int PixelDifferences(string text, Font a, Font b)
+		{
+			var size = new Size(260, 48);
+			using (var bmpA = new Bitmap(size.Width, size.Height))
+			using (var bmpB = new Bitmap(size.Width, size.Height))
+			{
+				using (var g = Graphics.FromImage(bmpA)) { g.Clear(Color.White); TextRenderer.DrawText(g, text, a, new Rectangle(Point.Empty, size), Color.Black, TextFormatFlags.Left | TextFormatFlags.VerticalCenter); }
+				using (var g = Graphics.FromImage(bmpB)) { g.Clear(Color.White); TextRenderer.DrawText(g, text, b, new Rectangle(Point.Empty, size), Color.Black, TextFormatFlags.Left | TextFormatFlags.VerticalCenter); }
+				int diff = 0;
+				for (int x = 0; x < size.Width; x++)
+					for (int y = 0; y < size.Height; y++)
+						if (bmpA.GetPixel(x, y).ToArgb() != bmpB.GetPixel(x, y).ToArgb()) diff++;
+				return diff;
+			}
+		}
+
+		[TestMethod]
+		public void EveryGachaSaviorPairMeetsWcagAa()
+		{
+			foreach (var p in new[] { Theme.Palettes.GachaSaviorLight, Theme.Palettes.GachaSaviorDark })
+			{
+				var pairs = Theme.ContrastPairsFor(p).ToList();
+				Assert.AreEqual(53, pairs.Count, $"{p.Name} pair count");
+				foreach (var (what, text, back, minRatio) in pairs)
+				{
+					double ratio = Contrast(text, back);
+					Assert.IsTrue(ratio >= minRatio, $"{p.Name} — {what}: {ratio:0.00}:1 < {minRatio:0.0}:1");
+				}
+			}
+		}
+
+		[TestMethod]
+		public void ThemeChoiceHandlesAllFiveValuesAndUpgradesSafely()
+		{
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			var windowsWas = Theme.WindowsIsDark;
+			try
+			{
+				AppStartup.PrepareSettings();
+				Assert.AreEqual(ThemeChoice.MatchWindows, Theme.Stored(-1, hadSettings: false));
+				Assert.AreEqual(ThemeChoice.Light, Theme.Stored(-1, hadSettings: true));
+				for (int i = 0; i <= 4; i++)
+					Assert.AreEqual((ThemeChoice)i, Theme.Stored(i, hadSettings: true));
+				Assert.AreEqual(ThemeChoice.Light, Theme.Stored(5, hadSettings: true));
+				Assert.AreEqual(ThemeChoice.Light, Theme.Stored(99, hadSettings: true));
+
+				Assert.AreEqual("Light", Theme.MenuText(ThemeChoice.Light));
+				Assert.AreEqual("Dark", Theme.MenuText(ThemeChoice.Dark));
+				Assert.AreEqual("Match Windows", Theme.MenuText(ThemeChoice.MatchWindows));
+				Assert.AreEqual("Gacha Savior light", Theme.MenuText(ThemeChoice.GachaSaviorLight));
+				Assert.AreEqual("Gacha Savior dark", Theme.MenuText(ThemeChoice.GachaSaviorDark));
+
+				Assert.IsNull(Theme.Resolve(ThemeChoice.Light, windowsDark: true));
+				Assert.AreSame(Theme.Palettes.WinDark, Theme.Resolve(ThemeChoice.Dark, windowsDark: false));
+				Assert.IsNull(Theme.Resolve(ThemeChoice.MatchWindows, windowsDark: false));
+				Assert.AreSame(Theme.Palettes.WinDark, Theme.Resolve(ThemeChoice.MatchWindows, windowsDark: true));
+				Assert.AreSame(Theme.Palettes.GachaSaviorLight, Theme.Resolve(ThemeChoice.GachaSaviorLight, windowsDark: true));
+				Assert.AreSame(Theme.Palettes.GachaSaviorDark, Theme.Resolve(ThemeChoice.GachaSaviorDark, windowsDark: false));
+
+				Assert.IsFalse(Theme.IsDarkFor(ThemeChoice.GachaSaviorLight, windowsDark: true));
+				Assert.IsTrue(Theme.IsDarkFor(ThemeChoice.GachaSaviorDark, windowsDark: false));
+
+				foreach (var look in new[] { Look.Simple, Look.Advanced, Look.Classic })
+				{
+					using (var form = new Form())
+					{
+						var view = LookMenu.Build(look, form);
+						var theme = view.DropDownItems.OfType<ToolStripMenuItem>().FirstOrDefault(i => i.Text == "Theme");
+						Assert.IsNotNull(theme, $"{look}: Theme submenu present");
+						var labels = theme.DropDownItems.Cast<ToolStripItem>()
+							.Select(i => i is ToolStripSeparator ? "—" : i.Text).ToArray();
+						CollectionAssert.AreEqual(
+							new[] { "Light", "Dark", "Match Windows", "—", "Gacha Savior light", "Gacha Savior dark" },
+							labels, $"{look}: Theme submenu items");
+					}
+				}
+			}
+			finally
+			{
+				Properties.Settings.Default.Theme = (int)ThemeChoice.Light;
+				Theme.Refresh();
+				Theme.WindowsIsDark = windowsWas;
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+			}
+		}
+
+		[System.Runtime.InteropServices.DllImport("gdi32.dll")]
+		private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+
+		[System.Runtime.InteropServices.DllImport("gdi32.dll")]
+		private static extern bool DeleteObject(IntPtr obj);
+
+		[System.Runtime.InteropServices.DllImport("gdi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+		private static extern int GetTextFaceW(IntPtr hdc, int count, System.Text.StringBuilder face);
+
+		private static string GdiFaceName(Font font)
+		{
+			using (var bmp = new Bitmap(10, 10))
+			using (var g = Graphics.FromImage(bmp))
+			{
+				var hdc = g.GetHdc();
+				var hFont = font.ToHfont();
+				var old = SelectObject(hdc, hFont);
+				try
+				{
+					var sb = new System.Text.StringBuilder(128);
+					GetTextFaceW(hdc, sb.Capacity, sb);
+					return sb.ToString();
+				}
+				finally
+				{
+					SelectObject(hdc, old);
+					DeleteObject(hFont);
+					g.ReleaseHdc(hdc);
+				}
+			}
+		}
+
+		[TestMethod]
+		public void PrivateFontsLoadAndRenderViaGdiWithFallback()
+		{
+			string tempEmpty = Path.Combine(Path.GetTempPath(), "IK_EmptyFonts_" + Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(tempEmpty);
+			try
+			{
+				ThemeFonts.FolderForTests = null;
+				ThemeFonts.ReloadForTests();
+				Assert.IsTrue(ThemeFonts.Loaded, "bundled fonts loaded");
+				Assert.IsNotNull(ThemeFonts.HeadingFamily, "heading family loaded");
+				Assert.AreEqual("Cinzel", ThemeFonts.HeadingFamily.Name);
+				Assert.IsNotNull(ThemeFonts.BodyFamily, "body family loaded");
+				Assert.AreEqual("Nunito Sans", ThemeFonts.BodyFamily.Name);
+
+				var gsHeading = ThemeFonts.Heading(11f);
+				var gsBody = ThemeFonts.Body(9f);
+				var gsBodyBold = ThemeFonts.Body(9f, FontStyle.Bold);
+				Assert.AreEqual("Cinzel", GdiFaceName(gsHeading), "Win32 GDI resolves Cinzel");
+				Assert.AreEqual("Nunito Sans", GdiFaceName(gsBody), "Win32 GDI resolves Nunito Sans");
+				Assert.AreEqual("Nunito Sans", GdiFaceName(gsBodyBold), "Win32 GDI resolves Nunito Sans Bold");
+
+				using (var segoeHeading = new Font("Segoe UI", 11f, FontStyle.Bold))
+				using (var arialHeading = new Font("Arial", 11f, FontStyle.Bold))
+				using (var segoeBody = new Font("Segoe UI", 9f, FontStyle.Regular))
+				using (var arialBody = new Font("Arial", 9f, FontStyle.Regular))
+				{
+					Assert.IsTrue(PixelDifferences("What to scan 123", gsHeading, segoeHeading) > 50, "GDI heading differs from Segoe UI Bold");
+					Assert.IsTrue(PixelDifferences("What to scan 123", gsHeading, arialHeading) > 50, "GDI heading differs from Arial Bold");
+					Assert.IsTrue(PixelDifferences("What to scan 123", gsBody, segoeBody) > 50, "GDI body differs from Segoe UI Regular");
+					Assert.IsTrue(PixelDifferences("What to scan 123", gsBody, arialBody) > 50, "GDI body differs from Arial Regular");
+				}
+
+				ThemeFonts.FolderForTests = tempEmpty;
+				ThemeFonts.ReloadForTests();
+				Assert.IsFalse(ThemeFonts.Loaded, "missing folder falls back");
+				var fallbackHeading = ThemeFonts.Heading(10f);
+				var fallbackBody = ThemeFonts.Body(9f);
+				Assert.IsNotNull(fallbackHeading);
+				Assert.IsNotNull(fallbackBody);
+				Assert.IsTrue(fallbackHeading.FontFamily.Name == "Segoe UI" || fallbackHeading.FontFamily.Name == FontFamily.GenericSansSerif.Name,
+					$"fallback heading font: {fallbackHeading.FontFamily.Name}");
+				Assert.IsTrue(fallbackBody.FontFamily.Name == "Segoe UI" || fallbackBody.FontFamily.Name == FontFamily.GenericSansSerif.Name,
+					$"fallback body font: {fallbackBody.FontFamily.Name}");
+			}
+			finally
+			{
+				ThemeFonts.FolderForTests = null;
+				ThemeFonts.ReloadForTests();
+				try { Directory.Delete(tempEmpty, true); } catch (IOException) { }
+			}
+		}
+
+		[TestMethod]
+		public void GachaSaviorThemesRecolourAllLooksAndPopupsAndLightRestoresEverything()
+		{
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			var windowsWas = Theme.WindowsIsDark;
+			Theme.WindowsIsDark = () => false;
+			try
+			{
+				AppStartup.PrepareSettings();
+				var settings = Properties.Settings.Default;
+				settings.Theme = (int)ThemeChoice.Light;
+				Theme.Refresh();
+				Assert.IsNull(ScanPresets.SaveAs(settings, "Weekly"));
+				ScanPresets.Apply(ScanPresets.Find(settings, "Weekly"), settings);
+				settings.NumOfCharToScan = 4;   // enables Advanced toolbar Save & Delete
+
+				using (var simple = new SimpleForm())
+				using (var advanced = new AdvancedForm())
+				using (var classic = new MainForm())
+				{
+					SimpleLookTests.Bind(simple);
+					SimpleLookTests.Bind(advanced);
+					SimpleLookTests.Bind(classic);
+
+					var lightSimple = Colours(simple);
+					var lightAdvanced = Colours(advanced);
+					var lightClassic = Colours(classic);
+					var lightSimpleFonts = FontFamilies(simple);
+					var lightAdvancedFonts = FontFamilies(advanced);
+					var lightClassicFonts = FontFamilies(classic);
+
+					void CheckGachaSavior(ThemeChoice choice, ThemePalette p)
+					{
+						Theme.Set(choice);
+						string when = Theme.MenuText(choice);
+						foreach (var form in new Form[] { simple, advanced })
+						{
+							string name = form.GetType().Name;
+							Assert.AreEqual(p.Back.ToArgb(), form.BackColor.ToArgb(), $"{when}: {name} BackColor");
+							Assert.AreEqual(p.Text.ToArgb(), form.ForeColor.ToArgb(), $"{when}: {name} ForeColor");
+							Assert.AreEqual(p.MenuBack.ToArgb(), form.MainMenuStrip.BackColor.ToArgb(), $"{when}: {name} MenuBack");
+							Assert.AreEqual("Nunito Sans", form.Font.FontFamily.Name, $"{when}: {name} body font");
+							Assert.IsNotNull(form.MainMenuStrip.Items.Find(UpdateMark.ButtonName, false).FirstOrDefault(), $"{when}: {name} UpdateMark button present");
+							var scan = Field<Button>(form, "scan");
+							bool wasEnabled = scan.Enabled;
+							scan.Enabled = true;
+							Assert.AreEqual(p.Primary.ToArgb(), scan.BackColor.ToArgb(), $"{when}: {name} Scan BackColor");
+							Assert.AreEqual(p.PrimaryText.ToArgb(), scan.ForeColor.ToArgb(), $"{when}: {name} Scan ForeColor");
+							scan.Enabled = false;
+							Assert.AreEqual(p.ButtonOff.ToArgb(), scan.BackColor.ToArgb(), $"{when}: {name} disabled Scan BackColor");
+							Assert.AreEqual(p.DisabledText.ToArgb(), scan.ForeColor.ToArgb(), $"{when}: {name} disabled Scan ForeColor");
+							Assert.AreEqual(1, scan.FlatAppearance.BorderSize, $"{when}: {name} disabled Scan border size");
+							Assert.AreEqual(p.Border.ToArgb(), scan.FlatAppearance.BorderColor.ToArgb(), $"{when}: {name} disabled Scan border color");
+							scan.Enabled = wasEnabled;
+						}
+
+						foreach (var line in new[] { simple.WeaponsLine, simple.ArtifactsLine, simple.CharactersLine })
+							Assert.AreEqual(AdvancedText.StarTextFont, line.Font.FontFamily.Name, $"{when}: {line.Name} keeps Segoe UI Symbol");
+
+						// Advanced toolbar Save/Delete outlined; static helper hints in Gray.
+						var saveBtn = advanced.Presets.SaveButton;
+						var deleteBtn = advanced.Presets.DeleteButton;
+						Assert.AreEqual(1, saveBtn.FlatAppearance.BorderSize, $"{when}: toolbar Save outlined");
+						Assert.AreEqual(p.ButtonBack.ToArgb(), saveBtn.BackColor.ToArgb(), $"{when}: enabled Save ButtonBack");
+						Assert.AreEqual(1, deleteBtn.FlatAppearance.BorderSize, $"{when}: toolbar Delete outlined");
+						Assert.AreEqual(p.ButtonBack.ToArgb(), deleteBtn.BackColor.ToArgb(), $"{when}: enabled Delete ButtonBack");
+						saveBtn.Enabled = false;
+						deleteBtn.Enabled = false;
+						Assert.AreEqual(p.ButtonOff.ToArgb(), saveBtn.BackColor.ToArgb(), $"{when}: disabled Save ButtonOff");
+						Assert.AreEqual(p.ButtonOff.ToArgb(), deleteBtn.BackColor.ToArgb(), $"{when}: disabled Delete ButtonOff");
+						saveBtn.Enabled = true;
+						deleteBtn.Enabled = true;
+
+						foreach (var note in new[]
+						{
+							Field<Label>(advanced, "scanSpeedHint"),
+							advanced.WeaponLevelNote,
+							advanced.ArtifactLevelNote,
+							Field<Label>(advanced, "obtainDatesHint"),
+							Field<Label>(advanced, "currencyHint"),
+						})
+							Assert.AreEqual(p.Gray.ToArgb(), note.ForeColor.ToArgb(), $"{when}: static hint {note.Name} uses Gray");
+
+						// Classic takes Gacha Savior colours only and keeps Microsoft Sans Serif.
+						Assert.AreEqual(p.Back.ToArgb(), classic.BackColor.ToArgb(), $"{when}: Classic BackColor");
+						var panel = Field<Panel>(classic, "ScannerOutput_Panel");
+						Assert.AreEqual(p.ClassicPanel.ToArgb(), panel.BackColor.ToArgb(), $"{when}: Classic panel");
+						Assert.AreEqual(p.ClassicPanelText.ToArgb(), Field<Label>(classic, "Character_Label").ForeColor.ToArgb(), $"{when}: Classic panel text");
+						Assert.AreEqual(p.ClassicPanelLink.ToArgb(), Field<LinkLabel>(classic, "IssuesPage_Label").LinkColor.ToArgb(), $"{when}: Classic panel link");
+						Assert.AreEqual(p.ClassicErrorLabel.ToArgb(), Field<Label>(classic, "ErrorLog_Label").ForeColor.ToArgb(), $"{when}: Classic error label");
+						Assert.AreEqual("Microsoft Sans Serif", classic.Font.FontFamily.Name, $"{when}: Classic keeps Microsoft Sans Serif");
+						CollectionAssert.AreEquivalent(lightClassicFonts.ToList(), FontFamilies(classic).ToList(), $"{when}: Classic fonts unchanged");
+
+						// Popups follow Gacha Savior with Simple, Advanced, AND Classic.
+						foreach (var look in new[] { Look.Simple, Look.Advanced, Look.Classic })
+						{
+							settings.Look = (int)look;
+							var report = SampleScanReport();
+							using (var complete = new ScanCompleteWindow(report))
+							using (var updates = new UpdatesForm(() => System.Threading.Tasks.Task.FromResult(SampleUpdateResult(true, true)), _ => System.Threading.Tasks.Task.FromResult((true, "")), () => new DateTime(2026, 12, 19, 10, 0, 0)))
+							using (var prompt = new UpdatePrompt(SampleUpdateResult(true, true), true, true))
+							using (var saveAs = PresetDialog.ForSaveAs())
+							using (var delete = PresetDialog.ForDelete("Weekly"))
+							using (var execs = new ui.ExecutablesForm())
+							{
+								foreach (var popup in new Form[] { complete, updates, prompt, saveAs, delete, execs })
+								{
+									Assert.AreSame(p, Theme.PaletteFor(popup), $"{when}/{look}: {popup.GetType().Name} palette");
+									Assert.AreEqual("Nunito Sans", popup.Font.FontFamily.Name, $"{when}/{look}: {popup.GetType().Name} body font");
+								}
+								Assert.AreEqual(p.DeleteFill.ToArgb(), delete.Ok.BackColor.ToArgb(), $"{when}/{look}: Delete dialog keeps solid fill");
+								Assert.AreEqual(p.DeleteText.ToArgb(), delete.Ok.ForeColor.ToArgb(), $"{when}/{look}: Delete dialog text");
+								saveAs.NameBox.Text = "Weekly";
+								Assert.IsFalse(saveAs.TryAccept());
+								Assert.IsFalse(saveAs.Ok.Enabled, $"{when}/{look}: Name taken disables Save");
+								saveAs.NameBox.Text = "FreshName";
+								Assert.IsTrue(saveAs.Ok.Enabled, $"{when}/{look}: editing re-enables Save");
+
+								var colored = Descendants(complete).OfType<ColoredLine>().First();
+								Assert.AreEqual(p.Ok.ToArgb(), colored.ColorFor(true).ToArgb(), $"{when}/{look}: ColoredLine up");
+								Assert.AreEqual(p.Error.ToArgb(), colored.ColorFor(false).ToArgb(), $"{when}/{look}: ColoredLine down");
+								var pullHeading = Descendants(complete).OfType<Label>().First(l => l.Text.Contains("pulls available"));
+								StringAssert.StartsWith(pullHeading.Font.FontFamily.Name, "Cinzel", $"{when}/{look}: ScanComplete pulls headline Cinzel");
+								var errLink = Descendants(complete).OfType<LinkLabel>().FirstOrDefault(l => l.Text == report.ErrorText);
+								Assert.IsNotNull(errLink, $"{when}/{look}: ScanComplete error line is a LinkLabel");
+							}
+						}
+						settings.Look = (int)Look.Simple;
+					}
+
+					CheckGachaSavior(ThemeChoice.GachaSaviorDark, Theme.Palettes.GachaSaviorDark);
+					CheckGachaSavior(ThemeChoice.GachaSaviorLight, Theme.Palettes.GachaSaviorLight);
+
+					// Under plain Dark: Classic stays completely light, and popups stay light with Classic open.
+					Theme.Set(ThemeChoice.Dark);
+					CollectionAssert.AreEquivalent(lightClassic.ToList(), Colours(classic).ToList(), "Dark: Classic stays light");
+					CollectionAssert.AreEquivalent(lightClassicFonts.ToList(), FontFamilies(classic).ToList(), "Dark: Classic fonts untouched");
+					settings.Look = (int)Look.Classic;
+					using (var popup = new ScanCompleteWindow(SampleScanReport()))
+						Assert.IsNull(Theme.PaletteFor(popup), "Dark + Classic: popup stays light");
+					settings.Look = (int)Look.Simple;
+
+					// Back to Light: every colour and font family matches the original snapshot.
+					Theme.Set(ThemeChoice.Light);
+					foreach (var (name, before, after) in new[]
+					{
+						("Simple", lightSimple, Colours(simple)),
+						("Advanced", lightAdvanced, Colours(advanced)),
+						("Classic", lightClassic, Colours(classic)),
+					})
+						foreach (var kv in before)
+							Assert.AreEqual(kv.Value, after.TryGetValue(kv.Key, out var now) ? now : "(gone)", $"Light restore colours {name}: {kv.Key}");
+
+					CollectionAssert.AreEquivalent(lightSimpleFonts.ToList(), FontFamilies(simple).ToList(), "Light restore Simple fonts");
+					CollectionAssert.AreEquivalent(lightAdvancedFonts.ToList(), FontFamilies(advanced).ToList(), "Light restore Advanced fonts");
+					CollectionAssert.AreEquivalent(lightClassicFonts.ToList(), FontFamilies(classic).ToList(), "Light restore Classic fonts");
+				}
+			}
+			finally
+			{
+				Properties.Settings.Default.Look = (int)Look.Simple;
+				Properties.Settings.Default.Theme = (int)ThemeChoice.Light;
+				Theme.Refresh();
+				Theme.WindowsIsDark = windowsWas;
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+				UserInterface.Init(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+			}
+		}
+
+		[TestMethod]
+		public void GachaSaviorFitsAllLooksAndDialogsAt100_175_300AndSurvivesZoomRoundTrip()
+		{
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			var windowsWas = Theme.WindowsIsDark;
+			Theme.WindowsIsDark = () => false;
+			try
+			{
+				AppStartup.PrepareSettings();
+				var settings = Properties.Settings.Default;
+				settings.Theme = (int)ThemeChoice.Light;
+				Theme.Refresh();
+				Assert.IsNull(ScanPresets.SaveAs(settings, "Mine"));
+				Assert.IsNull(ScanPresets.SaveAs(settings, new string('W', ScanPresets.MaxNameLength)));
+				ScanPresets.Apply(ScanPresets.Find(settings, "Mine"), settings);
+				settings.NumOfCharToScan = 4;
+
+				using (var simple = new SimpleForm())
+				using (var advanced = new AdvancedForm())
+				using (var classic = new MainForm())
+				{
+					SimpleLookTests.Bind(simple);
+					SimpleLookTests.Bind(advanced);
+					SimpleLookTests.Bind(classic);
+
+					Assert.AreEqual(new Size(344, 556), simple.ClientSize, "Simple 100% size");
+					Assert.AreEqual(new Size(864, 561), advanced.ClientSize, "Advanced 100% size");
+					Assert.AreEqual(175, Zoom.Usable(300, Zoom.Measure(simple), new Rectangle(0, 0, 1920, 1032)), "Simple fits 175% on 1080p");
+					Assert.AreEqual(175, Zoom.Usable(300, Zoom.Measure(advanced), new Rectangle(0, 0, 1920, 1032)), "Advanced fits 175% on 1080p");
+
+					foreach (var theme in new[] { ThemeChoice.GachaSaviorLight, ThemeChoice.GachaSaviorDark })
+					{
+						Theme.Set(theme);
+						string tName = Theme.MenuText(theme);
+						foreach (int zoom in new[] { 100, 175, 300 })
+						{
+							foreach (var (form, picker) in new (Form, PresetPicker)[] { (simple, simple.Presets), (advanced, advanced.Presets) })
+							{
+								Zoom.Set(form, zoom);
+								string at = $"{form.GetType().Name} {zoom}% {tName}";
+								var group = picker.Box.Parent;
+								var inside = new Rectangle(Point.Empty, group.Size);
+								var row = new Control[] { picker.Caption, picker.Box, picker.More, picker.SaveAsButton, picker.SaveButton, picker.ResetButton, picker.RenameButton, picker.DeleteButton }.Where(c => c != null).ToList();
+								foreach (var c in row)
+								{
+									Assert.IsTrue(inside.Contains(c.Bounds), $"{at}: {c.Text} {c.Bounds} inside {group.Size}");
+									foreach (Control other in group.Controls)
+										if (other != c && SetVisible(other))
+											Assert.IsFalse(c.Bounds.IntersectsWith(other.Bounds), $"{at}: {c.Text} {c.Bounds} over {other.Text} {other.Bounds}");
+								}
+								for (int i = 1; i < row.Count; i++)
+									Assert.IsTrue(row[i - 1].Right <= row[i].Left, $"{at}: {row[i - 1].Text} before {row[i].Text}");
+								foreach (var button in row.OfType<Button>())
+								{
+									int need = TextRenderer.MeasureText(button.Text, button.Font, Size.Empty, TextFormatFlags.SingleLine).Width;
+									int pad = button == picker.SaveAsButton || button == picker.SaveButton
+										? (int)Math.Ceiling(12 * zoom / 100.0)
+										: 4;
+									Assert.IsTrue(need + pad <= button.Width, $"{at}: \"{button.Text}\" needs {need}+{pad} px, button {button.Width}");
+								}
+								var expectedClient = form == simple
+									? new Rectangle(0, 0, 344 * zoom / 100, 556 * zoom / 100)
+									: new Rectangle(0, 0, 864 * zoom / 100, 561 * zoom / 100);
+								foreach (var g in form.Controls.OfType<GroupBox>())
+								{
+									var limit = zoom <= 175 ? form.ClientRectangle : expectedClient;
+									Assert.IsTrue(limit.Contains(g.Bounds), $"{at}: group {g.Text} {g.Bounds} inside window {limit}");
+									foreach (var other in form.Controls.OfType<GroupBox>())
+										Assert.IsTrue(g == other || !g.Bounds.IntersectsWith(other.Bounds), $"{at}: group {g.Text} overlaps {other.Text}");
+								}
+							}
+
+							var bar = classic.MainMenuStrip ?? classic.Controls.OfType<MenuStrip>().First();
+							if (zoom == 100 || zoom == Zoom.Usable(300, Zoom.Measure(classic), new Rectangle(0, 0, 1920, 1032)))
+							{
+								Zoom.Set(classic, zoom);
+								bar.PerformLayout();
+								Assert.IsTrue(bar.Items.Cast<ToolStripItem>().All(i => !i.Available || i.Placement == ToolStripItemPlacement.Main), $"{tName} Classic {zoom}%: menu bar items fit");
+								Assert.IsTrue(classic.Presets.Bounds.Right <= bar.Width, $"{tName} Classic {zoom}%: preset item fits");
+							}
+
+							// UpdatesForm (both app-new and up-to-date states).
+							foreach (bool isNew in new[] { true, false })
+							{
+								var res = SampleUpdateResult(appNew: isNew, dataNew: isNew);
+								using (var w = new UpdatesForm(() => System.Threading.Tasks.Task.FromResult(res), _ => System.Threading.Tasks.Task.FromResult((true, "")), () => new DateTime(2026, 12, 19, 10, 0, 0)))
+								{
+									SimpleLookTests.Bind(w);
+									w.ShowResult(res);
+									Zoom.Apply(w, zoom);
+									string at = $"UpdatesForm({(isNew ? "new" : "current")}) {zoom}% {tName}";
+									var appHeading = Field<Label>(w, "appHeading");
+									Assert.IsTrue(w.AppBadge.Left >= appHeading.Left + appHeading.PreferredWidth, $"{at}: AppBadge clears heading ({w.AppBadge.Left} vs {appHeading.Left + appHeading.PreferredWidth})");
+									if (!isNew)
+									{
+										int linkEnd = w.DownloadAgain.Left + w.DownloadAgain.PreferredWidth;
+										Assert.IsTrue(linkEnd <= w.DownloadAgainNote.Left, $"{at}: DownloadAgain ({linkEnd}) clears note ({w.DownloadAgainNote.Left})");
+										int noteWidth = TextRenderer.MeasureText(w.DownloadAgainNote.Text, w.DownloadAgainNote.Font).Width;
+										Assert.IsTrue(w.DownloadAgainNote.Left + noteWidth <= w.DownloadAgainNote.Parent.ClientSize.Width, $"{at}: DownloadAgainNote fits inside box");
+									}
+									foreach (var b in Descendants(w).OfType<Button>().Where(SetVisible))
+										Assert.IsTrue(TextRenderer.MeasureText(b.Text, b.Font).Width <= b.Width, $"{at}: button \"{b.Text}\" fits ({b.Width})");
+								}
+							}
+
+							// UpdatePrompt, ScanCompleteWindow, and all 5 PresetDialogs.
+							var standard = ScanPresets.BuiltIns(settings)[0];
+							var own = ScanPresets.Find(settings, new string('W', ScanPresets.MaxNameLength));
+							var dialogs = new List<Func<Form>>
+							{
+								() => new UpdatePrompt(SampleUpdateResult(true, true), true, true),
+								() => new ScanCompleteWindow(SampleScanReport()),
+								() => PresetDialog.ForSaveAs(),
+								() => PresetDialog.ForRename(own.Name),
+								() => PresetDialog.ForDelete("Weekly"),
+								() => PresetDialog.ForSwitch(standard, "Genshin Optimizer update"),
+								() => PresetDialog.ForSwitch(own, "Genshin Optimizer update"),
+							};
+							foreach (var make in dialogs)
+								using (var d = make())
+								{
+									Zoom.Apply(d, zoom);
+									SimpleLookTests.Bind(d);
+									if (d is PresetDialog pd && pd.NameBox != null) { pd.NameBox.Text = "standard scan"; pd.TryAccept(); }
+									string at = $"{d.Text} {zoom}% {tName}";
+									var visible = Descendants(d).Where(c => c != d && !(c is Panel) && SetVisible(c)).ToList();
+									foreach (var c in visible)
+									{
+										var rc = d.RectangleToClient(c.Parent.RectangleToScreen(c.Bounds));
+										Assert.IsTrue(d.ClientRectangle.Contains(rc), $"{at}: {c.GetType().Name} \"{c.Text}\" {rc} inside {d.ClientSize}");
+										if (c is Button button)
+											Assert.IsTrue(TextRenderer.MeasureText(button.Text, button.Font).Width <= button.Width, $"{at}: \"{button.Text}\" fits ({button.Width})");
+									}
+									foreach (var parent in new Control[] { d }.Concat(Descendants(d).OfType<Panel>()))
+									{
+										var kids = parent.Controls.Cast<Control>().Where(c => !(c is Panel) && SetVisible(c)).ToList();
+										for (int i = 0; i < kids.Count; i++)
+											for (int j = i + 1; j < kids.Count; j++)
+												Assert.IsFalse(kids[i].Bounds.IntersectsWith(kids[j].Bounds), $"{at}: \"{kids[i].Text}\" {kids[i].Bounds} overlaps \"{kids[j].Text}\" {kids[j].Bounds}");
+									}
+								}
+						}
+						Zoom.Set(simple, 100);
+						Zoom.Set(advanced, 100);
+						Zoom.Set(classic, 100);
+					}
+
+					// Round-trip 1: start 100% Light -> GS Dark -> 175% -> GS Light -> 100% -> Light.
+					Theme.Set(ThemeChoice.Light);
+					var baseSimple = Colours(simple);
+					var baseAdvanced = Colours(advanced);
+					Theme.Set(ThemeChoice.GachaSaviorDark);
+					Zoom.Set(simple, 175);
+					Zoom.Set(advanced, 175);
+					Assert.AreEqual(15.75F, advanced.Presets.SaveButton.Font.Size, 0.05F, "Round-trip 1 GS Dark 175% SaveButton font size");
+					Theme.Set(ThemeChoice.GachaSaviorLight);
+					Zoom.Set(simple, 100);
+					Zoom.Set(advanced, 100);
+					Assert.AreEqual(9F, advanced.Presets.SaveButton.Font.Size, 0.05F, "Round-trip 1 GS Light 100% SaveButton font size");
+					Theme.Set(ThemeChoice.Light);
+					Assert.AreEqual(new Size(344, 556), simple.ClientSize);
+					Assert.AreEqual(new Size(864, 561), advanced.ClientSize);
+					Assert.AreEqual("Segoe UI", simple.Font.FontFamily.Name);
+					Assert.AreEqual("Segoe UI", advanced.Font.FontFamily.Name);
+					Assert.AreEqual(9F, simple.Font.Size, 0.01F);
+					Assert.AreEqual(9F, advanced.Font.Size, 0.01F);
+					Assert.AreEqual("Segoe UI", advanced.Presets.SaveButton.Font.FontFamily.Name, "Round-trip 1 SaveButton restored Segoe UI");
+					Assert.AreEqual(9F, advanced.Presets.SaveButton.Font.Size, 0.05F, "Round-trip 1 SaveButton restored 9pt");
+					CollectionAssert.AreEquivalent(baseSimple.ToList(), Colours(simple).ToList(), "Round-trip 1 Simple colours");
+					CollectionAssert.AreEquivalent(baseAdvanced.ToList(), Colours(advanced).ToList(), "Round-trip 1 Advanced colours");
+				}
+
+				// Round-trip 2: first Zoom.Set happens while Gacha Savior dark is already active -> Light -> 100%.
+				Theme.Set(ThemeChoice.GachaSaviorDark);
+				using (var simple2 = new SimpleForm())
+				using (var advanced2 = new AdvancedForm())
+				using (var updates2 = new UpdatesForm(() => System.Threading.Tasks.Task.FromResult(SampleUpdateResult(true, true)), _ => System.Threading.Tasks.Task.FromResult((true, "")), () => new DateTime(2026, 12, 19, 10, 0, 0)))
+				{
+					SimpleLookTests.Bind(simple2);
+					SimpleLookTests.Bind(advanced2);
+					SimpleLookTests.Bind(updates2);
+					updates2.ShowResult(SampleUpdateResult(true, true));
+					StringAssert.StartsWith(updates2.AppLatest.Font.FontFamily.Name, "Nunito Sans", "UpdatesForm AppLatest uses Nunito Sans in GS Dark");
+					Zoom.Set(simple2, 175);
+					Zoom.Set(advanced2, 175);
+					Theme.Set(ThemeChoice.Light);
+					Zoom.Set(simple2, 100);
+					Zoom.Set(advanced2, 100);
+					Assert.AreEqual("Segoe UI", simple2.Font.FontFamily.Name, "Round-trip 2 Simple restored Segoe UI");
+					Assert.AreEqual("Segoe UI", advanced2.Font.FontFamily.Name, "Round-trip 2 Advanced restored Segoe UI");
+					Assert.AreEqual(9F, simple2.Font.Size, 0.01F);
+					Assert.AreEqual(9F, advanced2.Font.Size, 0.01F);
+					Assert.AreEqual("Segoe UI", advanced2.Presets.SaveButton.Font.FontFamily.Name, "Round-trip 2 SaveButton restored Segoe UI");
+					Assert.AreEqual(9F, advanced2.Presets.SaveButton.Font.Size, 0.05F, "Round-trip 2 SaveButton restored 9pt");
+					Assert.AreEqual("Segoe UI", updates2.AppLatest.Font.FontFamily.Name, "UpdatesForm AppLatest restored Segoe UI");
+					Assert.IsTrue(updates2.AppLatest.Font.Bold, "UpdatesForm AppLatest stays Bold");
+					Assert.AreEqual("Segoe UI", updates2.DataNewest.Font.FontFamily.Name, "UpdatesForm DataNewest restored Segoe UI");
+					Assert.IsTrue(updates2.DataNewest.Font.Bold, "UpdatesForm DataNewest stays Bold");
+				}
+			}
+			finally
+			{
+				Properties.Settings.Default.Look = (int)Look.Simple;
+				Properties.Settings.Default.Theme = (int)ThemeChoice.Light;
+				Theme.Refresh();
+				Theme.WindowsIsDark = windowsWas;
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+				UserInterface.Init(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+			}
+		}
 	}
 }

@@ -82,12 +82,11 @@ namespace InventoryKamera
 
 			var bold = new Font("Segoe UI", 9F, FontStyle.Bold);
 			fonts.Add(bold);
-			void Add(string text, Color color, int before, Font font = null)
+			void Add(string text, Color color, int before, Font font = null, bool heading = false)
 			{
 				var label = new ThemedLabel { Text = text, ForeColor = color, AutoSize = true, UseMnemonic = false };
-				// Only a font of its own is set: one equal to the window's must inherit it, or a zoom (which scales the
-				// window's font and the fonts that differ from it) would leave the label at 100 %.
 				if (font != null) label.Font = font;
+				if (heading) Theme.MarkHeading(label);
 				Controls.Add(label);
 				lines.Add((label, before));
 			}
@@ -96,22 +95,37 @@ namespace InventoryKamera
 			{
 				var big = new Font("Segoe UI Semibold", 16F);
 				fonts.Add(big);
-				Add(ScanReport.PullsHeadline(report.Currency), SystemColors.ControlText, 12, big);
+				Add(ScanReport.PullsHeadline(report.Currency), SystemColors.ControlText, 12, big, heading: true);
 				Add(ScanReport.PullsDetail(report.Currency), SystemColors.GrayText, 2);
 			}
 			Add(report.Exported, SystemColors.ControlText, report.Currency != null ? 10 : 14);
 			foreach (var since in report.Since)
 			{
-				Add(since.Heading(report.Now), Heading, 10, bold);
+				Add(since.Heading(report.Now), Heading, 10, bold, heading: true);
 				var line = new ColoredLine(since.Parts());
 				Controls.Add(line);
 				lines.Add((line, 2));
 			}
-			Add(report.Files.Count > 1 ? "Files" : "File", Heading, 10, bold);
+			Add(report.Files.Count > 1 ? "Files" : "File", Heading, 10, bold, heading: true);
 			foreach (var file in report.Files) Add(Path.GetFileName(file), SystemColors.ControlText, 2);
 			if (report.Folder != null) Add(report.FolderLine, SystemColors.GrayText, 1);
-			Add("Errors", Heading, 10, bold);
-			Add(report.ErrorText, report.Errors == 0 ? SystemColors.ControlText : UserInterface.ErrorColor, 2);
+			Add("Errors", Heading, 10, bold, heading: true);
+			if (report.Errors == 0)
+			{
+				Add(report.ErrorText, SystemColors.ControlText, 2);
+			}
+			else
+			{
+				var link = new LinkLabel { Text = report.ErrorText, AutoSize = true, UseMnemonic = false, ForeColor = UserInterface.ErrorColor, LinkColor = UserInterface.ErrorColor, ActiveLinkColor = UserInterface.ErrorColor, VisitedLinkColor = UserInterface.ErrorColor };
+				link.LinkClicked += (s, e) =>
+				{
+					var log = Path.Combine("logging", "InventoryKamera.log");
+					try { System.Diagnostics.Process.Start(File.Exists(log) ? log : "logging"); }
+					catch (Exception ex) { NLog.LogManager.GetCurrentClassLogger().Warn(ex, "Couldn't open the log"); }
+				};
+				Controls.Add(link);
+				lines.Add((link, 2));
+			}
 
 			Controls.Add(footer);
 			OpenFolder = new Button { Text = "Open folder", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(6, 0, 6, 0), Enabled = report.Files.Count > 0 };
@@ -130,7 +144,27 @@ namespace InventoryKamera
 			OpenFolder.TabIndex = 1;
 			Arrange(1f);
 			ResumeLayout(true);
-			Theme.AttachPopup(this);   // dark with Simple and Advanced, light in Classic (as the other popups)
+			Theme.AttachDialogChrome(this, footer);
+			Theme.AttachPopup(this, StylePrimary);   // dark/Gacha Savior with Simple and Advanced (Gacha Savior with Classic)
+		}
+
+		private void StylePrimary()
+		{
+			var p = Theme.PaletteFor(this);
+			if (p != null && p.IsGachaSavior)
+			{
+				Ok.BackColor = p.Primary;
+				Ok.ForeColor = p.PrimaryText;
+				Ok.FlatAppearance.MouseOverBackColor = p.PrimaryHover;
+				Ok.FlatAppearance.MouseDownBackColor = p.PrimaryDown;
+			}
+			else
+			{
+				Ok.BackColor = UpdatesForm.Blue;
+				Ok.ForeColor = Color.White;
+				Ok.FlatAppearance.MouseOverBackColor = Color.Empty;
+				Ok.FlatAppearance.MouseDownBackColor = Color.Empty;
+			}
 		}
 
 		// Top-down, wrapping at the window's width; again after each zoom (zoomed text may wrap differently).
@@ -223,13 +257,13 @@ namespace InventoryKamera
 			return new Size(width, height);
 		}
 
-		// Light or dark from the window it's in (Classic's popups stay light while the theme is dark).
-		private bool OnDark => (Parent?.BackColor ?? SystemColors.Control).GetBrightness() < 0.5f;
-
-		internal Color ColorFor(bool? up) =>
-			up == null ? ForeColor
-			: up.Value ? (OnDark ? Theme.Dark.Ok : UserInterface.OkColor)
-			: (OnDark ? Theme.Dark.Error : UserInterface.ErrorColor);
+		internal Color ColorFor(bool? up)
+		{
+			if (up == null) return ForeColor;
+			var p = Theme.PaletteFor(this);
+			if (p != null) return up.Value ? p.Ok : p.Error;
+			return up.Value ? UserInterface.OkColor : UserInterface.ErrorColor;
+		}
 
 		protected override void OnPaint(PaintEventArgs e)
 		{

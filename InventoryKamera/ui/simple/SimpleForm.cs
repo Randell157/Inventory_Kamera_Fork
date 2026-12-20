@@ -73,6 +73,7 @@ namespace InventoryKamera
 			scan.SetBounds(Edge, 384, Inner, 40);
 			scan.FlatStyle = FlatStyle.Flat;   // a plain button can't be colored; flat can (mockup: Windows accent blue)
 			scan.FlatAppearance.BorderSize = 0;
+			scan.FlatAppearance.BorderColor = Color.Empty;
 			scan.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 117, 197);
 			scan.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 84, 166);
 			scan.EnabledChanged += (s, e) => StyleScanButton();
@@ -121,7 +122,7 @@ namespace InventoryKamera
 
 			ShowScan();
 			Theme.Register(tips, this);
-			Theme.Attach(this);   // 1.8.0: dark mode
+			Theme.Attach(this, () => { StyleScanButton(); Presets?.ApplyTheme(); });   // 1.8.0 / 1.10.0: dark mode and Gacha Savior themes
 		}
 
 		private void BuildMenu()
@@ -324,9 +325,24 @@ namespace InventoryKamera
 			Errors.Visible = errors.Length > 0;
 		}
 
-		// White on blue (5.6:1); greyed while a scan runs. Windows draws a disabled button's text gray itself.
+		// White on blue (5.6:1), or Gacha Savior primary CTA; greyed while a scan runs or nothing is ticked.
 		private void StyleScanButton()
 		{
+			var p = Theme.PaletteFor(this);
+			if (p != null && p.IsGachaSavior)
+			{
+				scan.BackColor = scan.Enabled ? p.Primary : p.ButtonOff;
+				scan.ForeColor = scan.Enabled ? p.PrimaryText : p.DisabledText;
+				scan.FlatAppearance.BorderSize = scan.Enabled ? 0 : 1;
+				scan.FlatAppearance.BorderColor = p.Border;
+				scan.FlatAppearance.MouseOverBackColor = p.PrimaryHover;
+				scan.FlatAppearance.MouseDownBackColor = p.PrimaryDown;
+				return;
+			}
+			scan.FlatAppearance.BorderSize = 0;
+			scan.FlatAppearance.BorderColor = Color.Empty;
+			scan.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 117, 197);
+			scan.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 84, 166);
 			scan.BackColor = scan.Enabled ? Color.FromArgb(0, 103, 192) : Color.FromArgb(220, 220, 220);
 			scan.ForeColor = scan.Enabled ? Color.White : SystemColors.GrayText;
 		}

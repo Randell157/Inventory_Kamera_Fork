@@ -117,7 +117,7 @@ namespace InventoryKamera
 			}
 			if (!picked.BuiltIn)
 			{
-				var save = new ToolStripMenuItem(PresetText.SaveChanges(name)) { Enabled = idle && edited };
+				var save = new ToolStripMenuItem(PresetText.SaveChanges(name)) { Enabled = idle && edited, Tag = "bold" };
 				if (save.Enabled) save.ForeColor = SaveColour;
 				save.Click += (s, e) => ScanPresets.Overwrite(Settings, name);
 				var rename = new ToolStripMenuItem(PresetText.RenameItem(name)) { Enabled = idle };
@@ -125,7 +125,7 @@ namespace InventoryKamera
 				var delete = new ToolStripMenuItem(PresetText.DeleteItem(name)) { Enabled = idle };
 				if (delete.Enabled) delete.ForeColor = DeleteColour;
 				delete.Click += (s, e) => PresetDialog.Delete(owner, name);
-				items.AddRange(new ToolStripItem[] { save, rename, delete });
+				items.AddRange(new ToolStripItem[] { save, rename, new ToolStripSeparator(), delete });
 			}
 			else items.Add(new ToolStripMenuItem(PresetText.DefaultLocked) { Enabled = false });
 			return items.ToArray();
@@ -240,7 +240,7 @@ namespace InventoryKamera
 			};
 			Box.KeyPress += (s, e) => { if (!Box.DroppedDown) e.Handled = true; };
 			Box.MouseWheel += (s, e) => { if (!Box.DroppedDown && e is HandledMouseEventArgs wheel) wheel.Handled = true; };
-			Box.FontChanged += (s, e) => { FitItemHeight(); FitDropDownWidth(); };
+			Box.FontChanged += (s, e) => { FitItemHeight(); FitDropDownWidth(); ApplyActionStyles(); };
 			tips.SetToolTip(Box, PresetText.BoxTip);
 			Theme.Register(summaryTip, Box);
 			parent.Controls.AddRange(new Control[] { Caption, Box });
@@ -252,15 +252,19 @@ namespace InventoryKamera
 				Box.SetBounds(x + boxLeft, y + 1, width - boxLeft - 32, 23);
 				More.SetBounds(Box.Right + 4, y, 28, 25);
 				More.Click += (s, e) => ShowMenu();
+				Menu.Opened += (s, e) => { var p = Theme.PaletteFor(More); if (p != null) { More.BackColor = p.MenuHover; More.FlatAppearance.BorderColor = p.Accent; } };
+				Menu.Closed += (s, e) => { var p = Theme.PaletteFor(More); if (p != null) { More.BackColor = p.ButtonBack; More.FlatAppearance.BorderColor = p.ButtonBorder; } else { More.ResetBackColor(); More.FlatAppearance.BorderColor = Color.Empty; } };
 				tips.SetToolTip(More, PresetText.MoreTip);
 				parent.Controls.Add(More);
 			}
 			else
 			{
 				// Right to left from the row's end; the drop-down takes what's left.
+				// Save as… and Save need extra room in Nunito Sans (Save as… word-wraps on space; Save is Bold).
+				// Keeps the drop-down >= 172 px so "Genshin Optimizer update" still fits at 100%.
 				var specs = new (string Text, int Width, string Tip, Action Click)[] {
-					(PresetText.SaveAsButton, 64, PresetText.SaveAsTip, () => PresetDialog.SaveAs(owner)),
-					(PresetText.SaveButton, 42, PresetText.SaveTip, () => ScanPresets.Overwrite(Settings, ScanPresets.Picked(Settings).Name)),
+					(PresetText.SaveAsButton, 72, PresetText.SaveAsTip, () => PresetDialog.SaveAs(owner)),
+					(PresetText.SaveButton, 50, PresetText.SaveTip, () => ScanPresets.Overwrite(Settings, ScanPresets.Picked(Settings).Name)),
 					(PresetText.ResetButton, 46, PresetText.ResetTip, () => ScanPresets.Reset(Settings)),
 					(PresetText.RenameButton, 66, PresetText.RenameTip, () => PresetDialog.Rename(owner, ScanPresets.Picked(Settings).Name)),
 					(PresetText.DeleteButton, 52, PresetText.DeleteTip, () => PresetDialog.Delete(owner, ScanPresets.Picked(Settings).Name)),
@@ -281,8 +285,11 @@ namespace InventoryKamera
 					made.Add(button);
 				}
 				SaveAsButton = made[0]; SaveButton = made[1]; ResetButton = made[2]; RenameButton = made[3]; DeleteButton = made[4];
-				Colour(SaveButton, PresetMenu.SaveColour, Color.FromArgb(25, 117, 197), Color.FromArgb(0, 84, 166));
-				Colour(DeleteButton, DeleteRed, Color.FromArgb(212, 64, 48), Color.FromArgb(170, 34, 22));
+				SaveButton.FlatStyle = FlatStyle.Flat;
+				DeleteButton.FlatStyle = FlatStyle.Flat;
+				SaveButton.EnabledChanged += (s, e) => ApplyActionStyles();
+				DeleteButton.EnabledChanged += (s, e) => ApplyActionStyles();
+				ApplyActionStyles();
 				Box.SetBounds(x + boxLeft, y + 1, right - total - 4 - (x + boxLeft), 23);
 			}
 			FitItemHeight();
@@ -295,20 +302,56 @@ namespace InventoryKamera
 		// Windows' own red (white on it 5.4:1), for Advanced's Delete button; the menus use the app's error red.
 		internal static readonly Color DeleteRed = Color.FromArgb(196, 43, 28);
 
-		// White on the colour while usable; greyed like the Scan button when not (the theme darkens that grey).
-		private static void Colour(Button button, Color back, Color hover, Color down)
+		internal void ApplyTheme()
 		{
-			button.FlatStyle = FlatStyle.Flat;
-			button.FlatAppearance.BorderSize = 0;
-			button.FlatAppearance.MouseOverBackColor = hover;
-			button.FlatAppearance.MouseDownBackColor = down;
-			void Style()
+			if (Box.IsDisposed) return;
+			ApplyActionStyles();
+			FitItemHeight();
+			FitDropDownWidth();
+			Box.Invalidate();
+		}
+
+		// In Gacha Savior themes Advanced's toolbar Save/Delete are outlined/accented so Scan Genshin stays the
+		// single primary CTA; in Light/Dark they keep their solid blue/red fills.
+		private void ApplyActionStyles()
+		{
+			if (SaveButton == null || DeleteButton == null) return;
+			var p = Theme.PaletteFor(SaveButton);
+			if (p != null && p.OutlinedToolbarActions)
 			{
-				button.BackColor = button.Enabled ? back : Color.FromArgb(220, 220, 220);
-				button.ForeColor = button.Enabled ? Color.White : SystemColors.GrayText;
+				SaveButton.FlatAppearance.BorderSize = 1;
+				SaveButton.FlatAppearance.BorderColor = SaveButton.Enabled ? p.Accent : p.Border;
+				SaveButton.FlatAppearance.MouseOverBackColor = p.MenuHover;
+				SaveButton.FlatAppearance.MouseDownBackColor = p.Surface;
+				SaveButton.BackColor = SaveButton.Enabled ? p.ButtonBack : p.ButtonOff;
+				SaveButton.ForeColor = SaveButton.Enabled ? p.Accent : p.DisabledText;
+				if (SaveButton.Enabled)
+					SaveButton.Font = ThemeFonts.Body(Box.Font.Size, FontStyle.Bold, Box.Font.Unit);
+				else
+					SaveButton.ResetFont();
+
+				DeleteButton.FlatAppearance.BorderSize = 1;
+				DeleteButton.FlatAppearance.BorderColor = DeleteButton.Enabled ? p.Error : p.Border;
+				DeleteButton.FlatAppearance.MouseOverBackColor = p.MenuHover;
+				DeleteButton.FlatAppearance.MouseDownBackColor = p.Surface;
+				DeleteButton.BackColor = DeleteButton.Enabled ? p.ButtonBack : p.ButtonOff;
+				DeleteButton.ForeColor = DeleteButton.Enabled ? p.Error : p.DisabledText;
+				return;
 			}
-			button.EnabledChanged += (s, e) => Style();
-			Style();
+			SaveButton.FlatAppearance.BorderSize = 0;
+			SaveButton.FlatAppearance.BorderColor = Color.Empty;
+			SaveButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 117, 197);
+			SaveButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 84, 166);
+			SaveButton.BackColor = SaveButton.Enabled ? PresetMenu.SaveColour : (p != null ? p.ButtonOff : Color.FromArgb(220, 220, 220));
+			SaveButton.ForeColor = SaveButton.Enabled ? Color.White : (p != null ? p.Gray : SystemColors.GrayText);
+			SaveButton.ResetFont();
+
+			DeleteButton.FlatAppearance.BorderSize = 0;
+			DeleteButton.FlatAppearance.BorderColor = Color.Empty;
+			DeleteButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(212, 64, 48);
+			DeleteButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(170, 34, 22);
+			DeleteButton.BackColor = DeleteButton.Enabled ? DeleteRed : (p != null ? p.ButtonOff : Color.FromArgb(220, 220, 220));
+			DeleteButton.ForeColor = DeleteButton.Enabled ? Color.White : (p != null ? p.Gray : SystemColors.GrayText);
 		}
 
 		/// <summary>Whether a change to this setting can change what a picker shows.</summary>
@@ -401,8 +444,8 @@ namespace InventoryKamera
 		{
 			Menu.Items.Clear();
 			Menu.Items.AddRange(PresetMenu.ManageItems(owner));
-			bool dark = Theme.IsDarkFor(More);
-			if (dark) { Menu.RenderMode = ToolStripRenderMode.System; Menu.Renderer = Theme.DarkMenus; }
+			var p = Theme.PaletteFor(More);
+			if (p != null) { Menu.RenderMode = ToolStripRenderMode.System; Menu.Renderer = Theme.MenusFor(p); }
 			else Menu.RenderMode = ToolStripRenderMode.ManagerRenderMode;
 			Menu.Font = Box.Font;   // zoomed with the window
 			ZoomMenuRenderer.ScaleMenu(Menu, Zoom.Current(owner));
@@ -416,19 +459,26 @@ namespace InventoryKamera
 			if (e.Index < 0 || e.Index >= entries.Count) return;
 			bool inBox = (e.State & DrawItemState.ComboBoxEdit) != 0;
 			var (text, heading) = entries[e.Index];
-			bool dark = Theme.IsDarkFor(Box);
-			var grey = dark ? Theme.Dark.Gray : SystemColors.GrayText;
+			var p = Theme.PaletteFor(Box);
+			var grey = p != null ? p.Gray : SystemColors.GrayText;
 			const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 			if (heading && !inBox)
 			{
-				using (var back = new SolidBrush(Box.BackColor)) e.Graphics.FillRectangle(back, e.Bounds);   // never highlighted
+				using (var back = new SolidBrush(p != null ? p.MenuDrop : Box.BackColor)) e.Graphics.FillRectangle(back, e.Bounds);   // never highlighted
 				TextRenderer.DrawText(e.Graphics, text, e.Font, new Rectangle(e.Bounds.X + 2, e.Bounds.Y, e.Bounds.Width - 2, e.Bounds.Height), grey, flags);
 				if ((e.State & DrawItemState.Selected) != 0 && shownSummary >= 0) { summaryTip.Hide(Box); shownSummary = -1; }   // pointing at a heading
 				return;
 			}
-			e.DrawBackground();
 			bool selected = (e.State & DrawItemState.Selected) != 0;   // also the closed box while it has the focus
-			var fore = Box.Enabled ? e.ForeColor : grey;
+			if (p != null)
+			{
+				var bg = inBox ? Box.BackColor : (selected ? p.MenuHover : p.MenuDrop);
+				using (var back = new SolidBrush(bg)) e.Graphics.FillRectangle(back, e.Bounds);
+				if (!inBox && selected && p.IsGachaSavior)
+					using (var accent = new SolidBrush(p.Accent)) e.Graphics.FillRectangle(accent, new Rectangle(e.Bounds.X, e.Bounds.Y, 2, e.Bounds.Height));
+			}
+			else e.DrawBackground();
+			var fore = !Box.Enabled ? grey : p != null ? p.Text : e.ForeColor;
 			string extra = inBox && edited ? PresetText.Edited : "";
 			int indent = inBox ? 2 : 14;
 			var bounds = new Rectangle(e.Bounds.X + indent, e.Bounds.Y, e.Bounds.Width - indent, e.Bounds.Height);
@@ -438,9 +488,11 @@ namespace InventoryKamera
 			if (extra.Length > 0)
 			{
 				int used = Math.Min(nameBounds.Width, TextRenderer.MeasureText(e.Graphics, text, e.Font, Size.Empty, flags).Width);
-				TextRenderer.DrawText(e.Graphics, " " + extra, e.Font, new Rectangle(bounds.X + used, bounds.Y, bounds.Width - used, bounds.Height), selected ? fore : grey, flags);
+				TextRenderer.DrawText(e.Graphics, " " + extra, e.Font, new Rectangle(bounds.X + used, bounds.Y, bounds.Width - used, bounds.Height), p != null ? grey : (selected ? fore : grey), flags);
 			}
-			e.DrawFocusRectangle();
+			if (p == null) e.DrawFocusRectangle();
+			else if (selected && Box.Focused && inBox && (e.State & DrawItemState.NoFocusRect) == 0)
+				ControlPaint.DrawFocusRectangle(e.Graphics, e.Bounds, p.IsGachaSavior ? p.Accent : p.Text, Box.BackColor);
 
 			if (!inBox && Box.DroppedDown && selected && e.Index != shownSummary)
 			{
@@ -503,7 +555,7 @@ namespace InventoryKamera
 			if (initial != null)
 			{
 				NameBox = new TextBox { Text = initial, MaxLength = ScanPresets.MaxNameLength, AccessibleName = PresetText.NamePrompt };
-				NameBox.TextChanged += (s, e) => { if (showProblem) { showProblem = false; Arrange(Zoom.Current(this) / (float)Zoom.Normal); } };
+				NameBox.TextChanged += (s, e) => { if (showProblem) { showProblem = false; Ok.Enabled = true; Arrange(Zoom.Current(this) / (float)Zoom.Normal); } };
 				Controls.Add(NameBox);
 			}
 			Problem.AutoSize = true;
@@ -517,6 +569,7 @@ namespace InventoryKamera
 			showNote = !string.IsNullOrEmpty(note);
 			Controls.Add(Note);
 
+			this.okColour = okColour;
 			Ok.Text = ok;
 			Ok.Click += (s, e) => { if (TryAccept()) DialogResult = DialogResult.OK; };
 			if (okColour is Color colour)
@@ -525,6 +578,7 @@ namespace InventoryKamera
 				Ok.FlatAppearance.BorderSize = 0;
 				Ok.BackColor = colour;
 				Ok.ForeColor = Color.White;
+				Ok.EnabledChanged += (s, e) => StyleOkButton();
 			}
 			CancelButton_.Text = PresetText.Cancel;
 			CancelButton_.DialogResult = DialogResult.Cancel;
@@ -539,7 +593,8 @@ namespace InventoryKamera
 			CancelButton = CancelButton_;
 			Arrange(1f);
 			ResumeLayout(true);
-			Theme.AttachPopup(this);   // dark with Simple and Advanced, light with Classic
+			Theme.AttachDialogChrome(this);
+			Theme.AttachPopup(this, StyleOkButton);   // dark/Gacha Savior with Simple and Advanced, light with Classic (Gacha Savior with Classic)
 			// Delete starts on Cancel (review), so Enter doesn't delete at once.
 			// The switch question too: both lose something, so Enter only does that on purpose.
 			bool startOnCancel = NameBox == null && (title == PresetText.DeleteTitle || title == PresetText.SwitchTitle);
@@ -547,13 +602,41 @@ namespace InventoryKamera
 			if (startOnCancel) ActiveControl = CancelButton_;
 		}
 
-		/// <summary>What OK does: false (and the reason shown) when the name can't be used.</summary>
+		private readonly Color? okColour;
+
+		private void StyleOkButton()
+		{
+			if (!(okColour is Color colour)) return;
+			var p = Theme.PaletteFor(this);
+			if (p != null && p.IsGachaSavior)
+			{
+				bool isDelete = colour.ToArgb() == PresetPicker.DeleteRed.ToArgb();
+				Ok.BackColor = Ok.Enabled ? (isDelete ? p.DeleteFill : p.SaveFill) : p.ButtonOff;
+				Ok.ForeColor = Ok.Enabled ? (isDelete ? p.DeleteText : p.SaveText) : p.DisabledText;
+				Ok.FlatAppearance.BorderSize = Ok.Enabled ? 0 : 1;
+				Ok.FlatAppearance.BorderColor = Ok.Enabled ? Color.Empty : p.Border;
+				Ok.FlatAppearance.MouseOverBackColor = Color.Empty;
+				Ok.FlatAppearance.MouseDownBackColor = Color.Empty;
+			}
+			else
+			{
+				Ok.FlatAppearance.BorderSize = 0;
+				Ok.FlatAppearance.BorderColor = Color.Empty;
+				Ok.FlatAppearance.MouseOverBackColor = Color.Empty;
+				Ok.FlatAppearance.MouseDownBackColor = Color.Empty;
+				Ok.BackColor = Ok.Enabled ? colour : (p != null ? p.ButtonOff : Color.FromArgb(220, 220, 220));
+				Ok.ForeColor = Ok.Enabled ? Color.White : (p != null ? p.Gray : SystemColors.GrayText);
+			}
+		}
+
+		/// <summary>What OK does: false (and the reason shown, OK disabled until edited) when the name can't be used.</summary>
 		internal bool TryAccept()
 		{
 			string problem = problemOf?.Invoke(Value);
 			if (problem == null) return true;
 			Problem.Text = problem;
 			showProblem = true;
+			Ok.Enabled = false;
 			Arrange(Zoom.Current(this) / (float)Zoom.Normal);
 			NameBox?.Focus();
 			return false;

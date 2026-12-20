@@ -163,8 +163,8 @@ namespace InventoryKamera
 			// Before the fonts change, so a checkbox's new size is worked out with its new square.
 			foreach (var (control, _, _, _) in snapshot.Bounds)
 				if (control is ZoomCheckBox box) box.ZoomPercent = percent;
-			window.Font = Scaled(snapshot.FormFont, factor);
-			foreach (var (control, font) in snapshot.OwnFonts) control.Font = Scaled(font, factor);
+			window.Font = Theme.ScaleFont(window, snapshot.FormFont, factor);
+			foreach (var (control, font) in snapshot.OwnFonts) control.Font = Theme.ScaleFont(control, font, factor);
 			foreach (var (strip, size) in snapshot.Images)
 			{
 				strip.ImageScalingSize = new Size((int)Math.Round(size.Width * factor), (int)Math.Round(size.Height * factor));
@@ -189,9 +189,6 @@ namespace InventoryKamera
 			window.PerformLayout();
 			(window as IZoomed)?.Zoomed(percent);
 		}
-
-		private static Font Scaled(Font font, float factor) =>
-			factor == 1 ? font : new Font(font.FontFamily, font.Size * factor, font.Style, font.Unit);
 
 		private const int WM_SETREDRAW = 0x000B;
 

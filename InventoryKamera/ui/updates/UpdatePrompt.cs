@@ -101,19 +101,18 @@ namespace InventoryKamera
 			Text = UpdatePromptText.Title;
 			BackColor = Color.White;
 
-			void Add(string text, Font font, Color color, int before, int indent = 0)
+			void Add(string text, Font font, Color color, int before, int indent = 0, bool heading = false)
 			{
 				var label = new ThemedLabel { Text = text, ForeColor = color, AutoSize = true, UseMnemonic = false };
-				// Only a font of its own is set: one equal to the window's must inherit it, or a zoom (which scales the
-				// window's font and the fonts that differ from it) would leave the label at 100 % (found in 1.9.0).
 				if (!font.Equals(Font)) label.Font = font;
+				if (heading) Theme.MarkHeading(label);
 				Controls.Add(label);
 				lines.Add((label, before, indent));
 			}
-			var heading = new Font("Segoe UI", 11.5F);
+			var headingFont = new Font("Segoe UI", 11.5F);
 			foreach (var part in UpdatePromptText.Parts(result, app, data))
 			{
-				Add(part.Heading, heading, Color.FromArgb(0, 51, 153), lines.Count == 0 ? 12 : 14);
+				Add(part.Heading, headingFont, Color.FromArgb(0, 51, 153), lines.Count == 0 ? 12 : 14, heading: true);
 				Add(part.Text, Font, SystemColors.ControlText, 4);
 				foreach (var note in part.Notes) Add("•  " + note, Font, Color.FromArgb(51, 51, 51), 2, indent: 6);
 			}
@@ -141,7 +140,29 @@ namespace InventoryKamera
 			}
 			Arrange(1f);
 			ResumeLayout(true);
-			Theme.AttachPopup(this);   // 1.8.0: dark with Simple and Advanced
+			Theme.AttachDialogChrome(this, footer);
+			Theme.AttachPopup(this, StyleMainButton);   // dark/Gacha Savior with Simple and Advanced (Gacha Savior with Classic)
+		}
+
+		private void StyleMainButton()
+		{
+			if (Choices.Count == 0) return;
+			var main = Choices[Choices.Count - 1];
+			var p = Theme.PaletteFor(this);
+			if (p != null && p.IsGachaSavior)
+			{
+				main.BackColor = p.Primary;
+				main.ForeColor = p.PrimaryText;
+				main.FlatAppearance.MouseOverBackColor = p.PrimaryHover;
+				main.FlatAppearance.MouseDownBackColor = p.PrimaryDown;
+			}
+			else
+			{
+				main.BackColor = UpdatesForm.Blue;
+				main.ForeColor = Color.White;
+				main.FlatAppearance.MouseOverBackColor = Color.Empty;
+				main.FlatAppearance.MouseDownBackColor = Color.Empty;
+			}
 		}
 
 		// Lays the lines out top-down and the buttons right to left. Again after each zoom: zoomed text

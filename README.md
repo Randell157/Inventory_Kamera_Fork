@@ -72,7 +72,7 @@ Inventory Kamera has three looks; switch between them from the `View` menu (your
 | Simple | Advanced | Classic |
 | --- | --- | --- |
 | <img src="docs/images/look-simple.png" alt="The Simple look" width="220"> | <img src="docs/images/look-advanced.png" alt="The Advanced look" width="420"> | <img src="docs/images/look-classic.png" alt="The Classic look" width="300"> |
-| <img src="docs/images/look-simple-dark.png" alt="The Simple look in dark mode" width="220"> | <img src="docs/images/look-advanced-dark.png" alt="The Advanced look in dark mode" width="420"> | (Classic has no dark mode) |
+| <img src="docs/images/look-simple-dark.png" alt="The Simple look in dark mode" width="220"> | <img src="docs/images/look-advanced-dark.png" alt="The Advanced look in dark mode" width="420"> | (Classic stays light on Dark; follows Gacha Savior themes with colours only) |
 
 - **Simple** (the default for new installs): what to scan, a short line under weapons, artifacts and characters saying which options will be used, and a big `Scan Genshin` button. Click `Change` on a line to open Advanced at that setting. The `Preset` drop-down at the top sets everything at once (see "Scan presets" below). While scanning it shows progress only.
 - **Advanced**: every scan option in a roomier window, with clearer "how many" controls (all or only some characters and artifact pages, star ratings for minimum rarity), plus the counts, item preview and error log.
@@ -82,7 +82,7 @@ Inventory Kamera has three looks; switch between them from the `View` menu (your
 
 `View` → `Zoom` makes any look bigger (100% to 300%); sizes that don't fit your screen are greyed out.
 
-`View` → `Theme` switches Simple and Advanced between Light, Dark and Match Windows (follows the Windows app mode). New installs start on Match Windows. Classic keeps its own look.
+`View` → `Theme` switches Simple and Advanced between Light, Dark, Match Windows (follows the Windows app mode), Gacha Savior light and Gacha Savior dark. New installs start on Match Windows. Classic keeps its own font and layout, stays light under Light, Dark and Match Windows, and takes the colours of Gacha Savior light and dark.
 
 In Simple and Advanced, the `Help` menu opens this fork's pages in your browser: `GitHub page`, `Latest releases` and `Report a problem (Issue page)`. Classic has the same links on its window (`Github Mainpage`, `Latest Releases`, `Issue Page`).
 
@@ -261,6 +261,7 @@ Inventory Kamera only supports _**English**_ currently. This limitation is due t
 Everything this project changed compared to [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera) 1.4.5, the version it started from. The version in brackets is the release that brought it. Exports are still GOOD format, and settings from 1.4.5 carry over. Each release's full notes are on the [releases page](https://github.com/Randell157/Inventory_Kamera_Fork/releases).
 
 ### Not released yet
+- **Gacha Savior light and dark themes.** `View` → `Theme` (now in all three looks) adds **Gacha Savior light** (warm parchment with antique gold accents and an espresso menu bar) and **Gacha Savior dark** (deep plum-night with warm gold accents). Simple, Advanced and the app's popups use bundled **Cinzel** headings and **Nunito Sans** UI text (loaded into memory with automatic fallback to Segoe UI if the font files are missing); on Windows 11 the title bar matches the menu bar (Windows 10 keeps its own). Classic takes the colours only and keeps its own font and layout. In Advanced's preset toolbar, `Save` and `Delete` use calmer outlined buttons so `Scan Genshin` stays the main action (the `Delete preset` confirmation dialog keeps its solid red button). Static helper notes (`= …`) use muted grey in the Gacha Savior themes, dark menu items show a thin gold marker on hover, dialogs add a gold hairline divider, the scan-complete window's error count opens the log file, and an invalid preset name disables `Save` or `Rename` until edited.
 - **Scan presets.** A `Preset` drop-down at the top of Simple's "What to scan" and Advanced's "Scan" box sets every scan option at once: which sections are ticked and their limits (rarity, level, artifact pages, how many characters, equip options). Four come with the app, under **Default**: `Standard scan` (the app's defaults), `Full complete scan` (everything, nothing filtered out), `Genshin Optimizer update` (weapons, artifacts and characters) and `Nothing`. Pointing at one in the open list shows what it scans. Change a box after picking one and it shows "(edited)"; the scan always uses what's ticked, and picking another preset asks before your changes are lost. Save the boxes as your own preset (listed under **Custom**), save changes to it, reset it, rename or delete it: with buttons next to the drop-down in Advanced (Save in blue, Delete in red), the `⋯` button in Simple, and the `Preset: …` menu in Classic's menu bar. New installs start on Standard scan; after updating, your settings open on the default preset they match exactly, or on "Standard scan (edited)", with nothing changed.
 - Simple's `Use standard settings` link and its "More options: View → Advanced" line are gone: picking `Standard scan` does the same, and `View` lists Advanced. Simple and Advanced keep their sizes, so 175 % still fits a 1080p screen.
 - After using dark mode, greyed links could be drawn almost black once you switched back to Light. Windows Forms works out that colour once for the whole app, and it was sometimes worked out from a background that had already gone dark.
@@ -350,6 +351,8 @@ This project started as a fork of [taiwenlee/Inventory_Kamera](https://github.co
 - [Andrewthe13th/Inventory_Kamera](https://github.com/Andrewthe13th/Inventory_Kamera): the original Inventory Kamera.
 - [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera): the fork this project started from (version 1.4.5).
 - [dmitry-shishkin/Inventory_Kamera](https://github.com/dmitry-shishkin/Inventory_Kamera): the SDK-style build setup, the Cryo Traveler lookup fix and the material quantity reader (with their offline tests and recorded game data) are adapted from its 1.4.11 release (MIT).
+- [Cinzel](https://github.com/NDISCOVER/Cinzel) (Copyright 2020 The Cinzel Project Authors, [SIL Open Font License 1.1](InventoryKamera/fonts/Cinzel-OFL.txt)): heading font in the Gacha Savior themes.
+- [Nunito Sans](https://github.com/Fonthausen/NunitoSans) (Copyright 2016 The Nunito Sans Project Authors, [SIL Open Font License 1.1](InventoryKamera/fonts/NunitoSans-OFL.txt)): UI font in the Gacha Savior themes.
 
 ## License
 

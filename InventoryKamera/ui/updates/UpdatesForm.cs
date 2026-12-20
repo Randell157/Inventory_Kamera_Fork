@@ -12,7 +12,7 @@ namespace InventoryKamera
 	// game data below (your tables' game version and the newest; Remind me later / Update game data, or
 	// "Download again"); at the bottom when it last checked, "Check when the app starts" (1.9.2; was "Check once a day
 	// by itself"), Check now, Close.
-	public sealed class UpdatesForm : Form
+	public sealed class UpdatesForm : Form, IZoomed
 	{
 		private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 		private static Properties.Settings Settings => Properties.Settings.Default;
@@ -40,6 +40,8 @@ namespace InventoryKamera
 		internal readonly Label LastChecked = new ThemedLabel();
 		internal readonly CheckBox Daily = new ZoomCheckBox();
 		internal readonly Button CheckNow = new Button(), Close_ = new Button();
+		private Panel appPanel, dataPanel;
+		private Label appHeading, dataHeading;
 
 		internal UpdateResult Result { get; private set; }
 		internal bool Busy { get; private set; }
@@ -72,7 +74,9 @@ namespace InventoryKamera
 			BuildData();
 			BuildFooter();
 			ResumeLayout(true);
-			Theme.AttachPopup(this);   // 1.8.0: dark with Simple and Advanced
+			Theme.AttachDialogChrome(this);
+			Theme.AttachPopup(this, ApplyThemeExtras);   // 1.8.0 / 1.10.0: follows dark and Gacha Savior themes
+			PositionDynamic();
 
 			Shown += async (s, e) => { if (Result == null) await RunCheckAsync(); };
 			ShowResult(UpdateNotice.Last);
@@ -100,17 +104,52 @@ namespace InventoryKamera
 
 		#region Building
 
-		private static Label Badge() => new ThemedLabel { Text = "New", AutoSize = true, BackColor = Blue, ForeColor = Color.White, Padding = new Padding(4, 0, 4, 1), Visible = false };
+		private static Label Badge()
+		{
+			var badge = new ThemedLabel { Text = "New", AutoSize = true, BackColor = Blue, ForeColor = Color.White, Padding = new Padding(4, 0, 4, 1), Visible = false };
+			badge.Paint += (s, e) =>
+			{
+				var p = Theme.PaletteFor(badge);
+				if (p == null || !p.IsGachaSavior) return;
+				using (var pen = new Pen(p.BadgeBorder))
+					e.Graphics.DrawRectangle(pen, 0, 0, badge.Width - 1, badge.Height - 1);
+			};
+			return badge;
+		}
 
-		private Panel Section(string title, Label badge, Rectangle bounds)
+		private Panel Section(string title, Label badge, Rectangle bounds, out Label headingOut)
 		{
 			var panel = new Panel { Bounds = bounds, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
-			var heading = new ThemedLabel { Text = title, AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(31, 58, 110), Location = new Point(10, 8) };
+			panel.Paint += (s, e) =>
+			{
+				var p = Theme.PaletteFor(panel);
+				if (p == null || !p.IsGachaSavior) return;
+				using (var path = RoundedRect(new RectangleF(0.5f, 0.5f, panel.Width - 1.5f, panel.Height - 1.5f), 3))
+				using (var pen = new Pen(p.Border))
+				{
+					e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+					e.Graphics.DrawPath(pen, path);
+				}
+			};
+			var heading = headingOut = new ThemedLabel { Text = title, AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(31, 58, 110), Location = new Point(10, 8) };
+			Theme.MarkHeading(heading);
 			panel.Controls.Add(heading);
-			badge.Location = new Point(10 + TextRenderer.MeasureText(title, heading.Font).Width + 4, 11);
+			badge.Location = new Point(10 + TextRenderer.MeasureText(title, heading.Font).Width + 6, 10);
 			panel.Controls.Add(badge);
 			Controls.Add(panel);
 			return panel;
+		}
+
+		private static System.Drawing.Drawing2D.GraphicsPath RoundedRect(RectangleF r, float radius)
+		{
+			var path = new System.Drawing.Drawing2D.GraphicsPath();
+			float d = radius * 2;
+			path.AddArc(r.Left, r.Top, d, d, 180, 90);
+			path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+			path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+			path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
+			path.CloseFigure();
+			return path;
 		}
 
 		private static void Pair(Control parent, string caption, Label value, int y)
@@ -127,16 +166,75 @@ namespace InventoryKamera
 			button.BackColor = Blue;
 			button.ForeColor = Color.White;
 			button.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-			button.EnabledChanged += (s, e) =>
-			{
-				button.BackColor = button.Enabled ? Blue : Color.FromArgb(220, 220, 220);
-				button.ForeColor = button.Enabled ? Color.White : SystemColors.GrayText;
-			};
+			button.EnabledChanged += (s, e) => StylePrimary(button);
+			StylePrimary(button);
 		}
+
+		private static void StylePrimary(Button button)
+		{
+			var p = Theme.PaletteFor(button);
+			if (p != null && p.IsGachaSavior)
+			{
+				button.BackColor = button.Enabled ? p.Primary : p.ButtonOff;
+				button.ForeColor = button.Enabled ? p.PrimaryText : p.DisabledText;
+				button.FlatAppearance.BorderSize = button.Enabled ? 0 : 1;
+				button.FlatAppearance.BorderColor = p.Border;
+				button.FlatAppearance.MouseOverBackColor = p.PrimaryHover;
+				button.FlatAppearance.MouseDownBackColor = p.PrimaryDown;
+				return;
+			}
+			button.FlatAppearance.BorderSize = 0;
+			button.FlatAppearance.BorderColor = Color.Empty;
+			button.FlatAppearance.MouseOverBackColor = Color.Empty;
+			button.FlatAppearance.MouseDownBackColor = Color.Empty;
+			button.BackColor = button.Enabled ? Blue : (p != null ? p.ButtonOff : Color.FromArgb(220, 220, 220));
+			button.ForeColor = button.Enabled ? Color.White : (p != null ? p.Gray : SystemColors.GrayText);
+		}
+
+		private void ApplyThemeExtras()
+		{
+			var p = Theme.PaletteFor(this);
+			bool gs = p != null && p.IsGachaSavior;
+			if (appPanel != null) appPanel.BorderStyle = gs ? BorderStyle.None : BorderStyle.FixedSingle;
+			if (dataPanel != null) dataPanel.BorderStyle = gs ? BorderStyle.None : BorderStyle.FixedSingle;
+			foreach (var badge in new[] { AppBadge, DataBadge })
+			{
+				badge.BackColor = gs ? p.BadgeBack : Blue;
+				badge.ForeColor = gs ? p.BadgeText : Color.White;
+				badge.Invalidate();
+			}
+			StylePrimary(UpdateApp);
+			StylePrimary(UpdateData);
+			ApplyBoldFont(AppLatest, Result != null && Result.AppNewer);
+			ApplyBoldFont(DataNewest, Result != null && Result.DataNewer);
+			PositionDynamic();
+		}
+
+		private void ApplyBoldFont(Label label, bool bold)
+		{
+			if (label == null) return;
+			if (!bold) { label.ResetFont(); return; }
+			var p = Theme.PaletteFor(this);
+			label.Font = p != null && p.UseGachaFonts
+				? ThemeFonts.Body(Font.Size, FontStyle.Bold, Font.Unit)
+				: new Font(Font, FontStyle.Bold);
+		}
+
+		// Keep badges and the GitLab note clear of Cinzel headings and Nunito Sans link text across themes/zooms.
+		private void PositionDynamic()
+		{
+			int gap = (int)Math.Round(6 * Zoom.Current(this) / 100f);
+			if (appHeading != null) AppBadge.Left = appHeading.Left + appHeading.PreferredWidth + gap;
+			if (dataHeading != null) DataBadge.Left = dataHeading.Left + dataHeading.PreferredWidth + gap;
+			if (DownloadAgain != null && DownloadAgainNote != null)
+				DownloadAgainNote.Left = DownloadAgain.Left + DownloadAgain.PreferredWidth + (int)Math.Round(8 * Zoom.Current(this) / 100f);
+		}
+
+		void IZoomed.Zoomed(int percent) => PositionDynamic();
 
 		private void BuildApp()
 		{
-			var app = Section("Inventory Kamera", AppBadge, new Rectangle(10, 10, 484, 270));
+			var app = appPanel = Section("Inventory Kamera", AppBadge, new Rectangle(10, 10, 484, 270), out appHeading);
 			Pair(app, "You have", AppYouHave, 36);
 			Pair(app, "Latest", AppLatest, 56);
 			Notes.Multiline = true;
@@ -169,7 +267,7 @@ namespace InventoryKamera
 
 		private void BuildData()
 		{
-			var data = Section("Game data", DataBadge, new Rectangle(10, 290, 484, 146));
+			var data = dataPanel = Section("Game data", DataBadge, new Rectangle(10, 290, 484, 146), out dataHeading);
 			Pair(data, "Lookup tables", DataHave, 36);
 			Pair(data, "Newest", DataNewest, 56);
 			DataMessage.SetBounds(10, 80, 462, 34);
@@ -230,7 +328,7 @@ namespace InventoryKamera
 			bool skipped = appNew && Equals(Updates.TagVersion(Settings.SkippedAppVersion), result.Latest);
 			AppBadge.Visible = appNew && !skipped;
 			AppLatest.Text = result?.LatestTag == null ? "" : $"{result.Latest?.ToString(3) ?? result.LatestTag}" + (result.Published == null ? "" : " · released " + Updates.DateText(result.Published));
-			AppLatest.Font = new Font(Font, appNew ? FontStyle.Bold : FontStyle.Regular);
+			ApplyBoldFont(AppLatest, appNew);
 			Notes.Text = appNew ? result.Notes : "";
 			Notes.Select(0, 0);   // never highlighted, even if it gets focus later (e.g. Check now greyed while focused)
 			Notes.Visible = appNew;
@@ -248,7 +346,7 @@ namespace InventoryKamera
 			DataBadge.Visible = dataNew;
 			DataNewest.Text = result?.DataRemote == null ? "" : result.DataRemote.ToString(2) +
 				Updates.DataCheckedText(Settings.LastDataCheck, Settings.LastUpdateCheck, now());   // 1.9.2: game data may be from an earlier check
-			DataNewest.Font = new Font(Font, dataNew ? FontStyle.Bold : FontStyle.Regular);
+			ApplyBoldFont(DataNewest, dataNew);
 			DataLater.Visible = UpdateData.Visible = dataNew;
 			DownloadAgain.Visible = DownloadAgainNote.Visible = result != null && !dataNew && result.DataError == null;
 			if (result == null) Message(DataMessage, "Checking…", SystemColors.GrayText);
@@ -330,7 +428,7 @@ namespace InventoryKamera
 
 		internal const string DownloadAgainNoteText = "GitLab allows only a few downloads an hour, so click once.";
 		internal const string UpdateHint = "Downloads it from GitHub, checks it, installs it and restarts.";
-		internal const string ReleasePageLink = "Open the release page";
+		internal const string ReleasePageLink = "Open\u00A0the\u00A0release\u00A0page";
 
 		internal static string ConfirmText(UpdateResult release) =>
 			$"Download {release.Latest?.ToString(3) ?? release.LatestTag} ({SelfUpdate.SizeText(release.AssetSize)}), check it, replace this version and restart Inventory Kamera?" +

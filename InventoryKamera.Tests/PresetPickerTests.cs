@@ -190,21 +190,21 @@ namespace InventoryKamera.Tests
 
 				s.NumOfCharToScan = 8;
 				Assert.IsNull(ScanPresets.SaveAs(s, "Weekly 5★"));
-				CollectionAssert.AreEqual(new[] { "Save as preset…", "Save changes to “Weekly 5★” [off]", "Rename “Weekly 5★”…", "Delete “Weekly 5★”…" },
+				CollectionAssert.AreEqual(new[] { "Save as preset…", "Save changes to “Weekly 5★” [off]", "Rename “Weekly 5★”…", "—", "Delete “Weekly 5★”…" },
 					Texts(PresetMenu.ManageItems(simple)), "yours, not edited");
 				s.NumOfCharToScan = 9;
 				var items = PresetMenu.ManageItems(simple);
-				CollectionAssert.AreEqual(new[] { "Save as preset…", "Reset to “Weekly 5★”", "Save changes to “Weekly 5★”", "Rename “Weekly 5★”…", "Delete “Weekly 5★”…" },
+				CollectionAssert.AreEqual(new[] { "Save as preset…", "Reset to “Weekly 5★”", "Save changes to “Weekly 5★”", "Rename “Weekly 5★”…", "—", "Delete “Weekly 5★”…" },
 					Texts(items), "yours, edited");
 				Assert.AreEqual(PresetMenu.SaveColour.ToArgb(), items[2].ForeColor.ToArgb(), "Save changes in blue");
-				Assert.AreEqual(PresetMenu.DeleteColour.ToArgb(), items[4].ForeColor.ToArgb(), "Delete in red");
+				Assert.AreEqual(PresetMenu.DeleteColour.ToArgb(), items[5].ForeColor.ToArgb(), "Delete in red");
 				Assert.AreEqual(Theme.Dark.Link.ToArgb(), Theme.DarkFore(PresetMenu.SaveColour)?.ToArgb(), "dark partners exist");
 				Assert.AreEqual(Theme.Dark.Error.ToArgb(), Theme.DarkFore(PresetMenu.DeleteColour)?.ToArgb());
 
 				var menu = new ToolStripMenuItem().DropDownItems;
 				PresetMenu.Fill(menu, classic);
 				CollectionAssert.AreEqual(new[] { "Default [off]", "Standard scan", "Full complete scan", "Genshin Optimizer update", "Nothing", "Custom [off]", "Weekly 5★ ✓", "—",
-					"Save as preset…", "Reset to “Weekly 5★”", "Save changes to “Weekly 5★”", "Rename “Weekly 5★”…", "Delete “Weekly 5★”…" }, Texts(menu.Cast<ToolStripItem>()));
+					"Save as preset…", "Reset to “Weekly 5★”", "Save changes to “Weekly 5★”", "Rename “Weekly 5★”…", "—", "Delete “Weekly 5★”…" }, Texts(menu.Cast<ToolStripItem>()));
 				Assert.AreEqual(PresetText.Summary(ScanPresets.BuiltIns(s)[1]), menu[2].ToolTipText, "Classic: the summary on hover");
 				CollectionAssert.AreEqual(new[] { "[Default]", "Standard scan", "Full complete scan", "Genshin Optimizer update", "Nothing", "[Custom]", "Weekly 5★" }, simple.Presets.Lines.ToArray());
 
@@ -315,12 +315,16 @@ namespace InventoryKamera.Tests
 					dialog.NameBox.Text = "no MATERIALS";
 					Assert.IsFalse(dialog.TryAccept());
 					Assert.IsTrue(dialog.ShowsProblem);
+					Assert.IsFalse(dialog.Ok.Enabled, "Save disabled while name is taken");
 					StringAssert.Contains(dialog.Problem.Text, "already have");
 					dialog.NameBox.Text = "standard scan";
 					Assert.IsFalse(dialog.ShowsProblem, "typing hides the reason");
+					Assert.IsTrue(dialog.Ok.Enabled, "typing re-enables Save");
 					Assert.IsFalse(dialog.TryAccept());
+					Assert.IsFalse(dialog.Ok.Enabled, "Save disabled for built-in name");
 					StringAssert.Contains(dialog.Problem.Text, "the app uses");
 					dialog.NameBox.Text = "Fresh";
+					Assert.IsTrue(dialog.Ok.Enabled, "typing re-enables Save");
 					Assert.IsTrue(dialog.TryAccept());
 				}
 

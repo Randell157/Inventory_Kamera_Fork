@@ -120,6 +120,7 @@
     <Compile Include="ui\ObtainDatesText.cs" />
     <Compile Include="ui\TipText.cs" />
     <Compile Include="ui\Theme.cs" />
+    <Compile Include="ui\ThemeFonts.cs" />
     <Compile Include="ui\ThemedControls.cs" />
     <Compile Include="ui\ScanSections.cs" />
     <Compile Include="ui\TravelerHint.cs" />
@@ -194,6 +195,21 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="tessdata\genshin_fast_09_04_21.traineddata">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="fonts\Cinzel-Bold.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="fonts\Cinzel-OFL.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="fonts\NunitoSans-Regular.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="fonts\NunitoSans-Bold.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="fonts\NunitoSans-OFL.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <Content Include="Item_Special_Kamera.ico" />
