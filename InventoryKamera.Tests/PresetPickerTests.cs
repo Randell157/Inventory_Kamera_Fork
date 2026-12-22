@@ -206,6 +206,8 @@ namespace InventoryKamera.Tests
 				CollectionAssert.AreEqual(new[] { "Default [off]", "Standard scan", "Full complete scan", "Genshin Optimizer", "Nothing", "Custom [off]", "Weekly 5★ ✓", "—",
 					"Save as preset…", "Reset to “Weekly 5★”", "Save changes to “Weekly 5★”", "Rename “Weekly 5★”…", "—", "Delete “Weekly 5★”…" }, Texts(menu.Cast<ToolStripItem>()));
 				Assert.AreEqual(PresetText.Summary(ScanPresets.BuiltIns(s)[1]), menu[2].ToolTipText, "Classic: the summary on hover");
+				var classicTip = (ToolTip)typeof(ToolStrip).GetProperty("ToolTip", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(PresetMenu.ClassicItem(classic).DropDown);
+				Assert.AreEqual(TipText.ShowMs, classicTip.AutoPopDelay, "Classic: long enough to read");
 				CollectionAssert.AreEqual(new[] { "[Default]", "Standard scan", "Full complete scan", "Genshin Optimizer", "Nothing", "[Custom]", "Weekly 5★" }, simple.Presets.Lines.ToArray());
 
 				// Advanced's buttons (4A): all five always there, greyed when they don't apply; Save blue, Delete red.
@@ -255,10 +257,34 @@ namespace InventoryKamera.Tests
 			Isolated((s, simple, advanced, classic) =>
 			{
 				var b = ScanPresets.BuiltIns(s);
-				Assert.AreEqual("Weapons: 3★ and up, any level\nArtifacts: 4★ and up, any level, every page\nCharacters: every character\nCharacter development items\nMaterials\nEquipped items kept on their owners", PresetText.Summary(b[0]));
-				Assert.AreEqual("Weapons: 1★ and up, any level\nArtifacts: 1★ and up, any level, every page\nCharacters: every character\nObtain dates\nCharacter development items\nMaterials\nPrimogems and fates\nEquipped items kept on their owners", PresetText.Summary(b[1]));
-				Assert.AreEqual("Weapons: 3★ and up, any level\nArtifacts: 4★ and up, any level, every page\nCharacters: every character\nEquipped items kept on their owners", PresetText.Summary(b[2]));
-				Assert.AreEqual("Unticks every section", PresetText.Summary(b[3]));
+				Assert.AreEqual(
+					"The app's everyday defaults: weapons, artifacts,\ncharacters, and materials, without obtain dates or\nprimogem and fate counts.\n\n" +
+					"Weapons: 3★ and up, any level\nArtifacts: 4★ and up, any level, every page\nCharacters: every character\nCharacter development items\nMaterials\nEquipped items kept on their owners",
+					PresetText.Summary(b[0]));
+				Assert.AreEqual(
+					"Scans everything the app can read, with no rarity\nor level filters, including obtain dates and\nprimogem and fate counts.\n\n" +
+					"Weapons: 1★ and up, any level\nArtifacts: 1★ and up, any level, every page\nCharacters: every character\nObtain dates\nCharacter development items\nMaterials\nPrimogems and fates\nEquipped items kept on their owners",
+					PresetText.Summary(b[1]));
+				Assert.AreEqual(
+					"Scans only weapons, artifacts, and characters —\nthe gear and roster Genshin Optimizer uses.\n\n" +
+					"Weapons: 3★ and up, any level\nArtifacts: 4★ and up, any level, every page\nCharacters: every character\nEquipped items kept on their owners",
+					PresetText.Summary(b[2]));
+				Assert.AreEqual(
+					"Unticks every section so you can start from scratch\nand pick only what you want.",
+					PresetText.Summary(b[3]));
+
+				// Custom presets show their settings list only (no built-in description).
+				Assert.IsNull(ScanPresets.SaveAs(s, "My scan"));
+				var custom = ScanPresets.Find(s, "My scan");
+				Assert.IsNull(PresetText.BuiltInDescription(custom));
+				Assert.AreEqual(
+					"Weapons: 3★ and up, any level\nArtifacts: 4★ and up, any level, every page\nCharacters: every character\nCharacter development items\nMaterials\nEquipped items kept on their owners",
+					PresetText.Summary(custom));
+
+				// An empty custom preset still falls back to "Unticks every section".
+				ScanPresets.Apply(b[3], s);
+				Assert.IsNull(ScanPresets.SaveAs(s, "Empty custom"));
+				Assert.AreEqual("Unticks every section", PresetText.Summary(ScanPresets.Find(s, "Empty custom")));
 			});
 		}
 

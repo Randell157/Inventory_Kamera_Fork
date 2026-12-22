@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 
 namespace InventoryKamera
@@ -48,7 +49,23 @@ namespace InventoryKamera
 		internal static string ClassicTitle(string name, bool edited) =>
 			"Preset: " + InMenu(name.Length > ClassicNameMax ? name.Substring(0, ClassicNameMax - 1).TrimEnd() + "…" : name) + (edited ? " " + Edited : "") + " ▾";
 
-		/// <summary>What a preset scans, one section a line (the hover summary).</summary>
+		/// <summary>Short description for each built-in preset, or null for custom presets.</summary>
+		internal static string BuiltInDescription(ScanPreset preset)
+		{
+			if (preset == null || !preset.BuiltIn) return null;
+			if (ScanPresets.SameName(preset.Name, ScanPresets.Standard))
+				return "The app's everyday defaults: weapons, artifacts,\ncharacters, and materials, without obtain dates or\nprimogem and fate counts.";
+			if (ScanPresets.SameName(preset.Name, ScanPresets.Full))
+				return "Scans everything the app can read, with no rarity\nor level filters, including obtain dates and\nprimogem and fate counts.";
+			if (ScanPresets.SameName(preset.Name, ScanPresets.Optimizer))
+				return "Scans only weapons, artifacts, and characters —\nthe gear and roster Genshin Optimizer uses.";
+			if (ScanPresets.SameName(preset.Name, ScanPresets.Nothing))
+				return "Unticks every section so you can start from scratch\nand pick only what you want.";
+			return null;
+		}
+
+		/// <summary>What a preset scans, one section a line (the hover summary). Built-in presets lead with a
+		/// short description of what they are for.</summary>
 		internal static string Summary(ScanPreset preset)
 		{
 			var v = preset.Values;
@@ -62,9 +79,11 @@ namespace InventoryKamera
 			if (On("ScanCharDevItems")) lines.Add("Character development items");
 			if (On("ScanMaterials")) lines.Add("Materials");
 			if (On("CountCurrency")) lines.Add("Primogems and fates");
-			if (lines.Count == 0) return "Unticks every section";
+			string description = BuiltInDescription(preset);
+			if (lines.Count == 0) return description ?? "Unticks every section";
 			if (On("ScanWeapons") && On("EquipWeapons") || On("ScanArtifacts") && On("EquipArtifacts")) lines.Add("Equipped items kept on their owners");
-			return string.Join("\n", lines);
+			string details = string.Join("\n", lines);
+			return description != null ? description + "\n\n" + details : details;
 		}
 	}
 
@@ -162,6 +181,10 @@ namespace InventoryKamera
 		{
 			var item = new ToolStripMenuItem { AccessibleName = PresetText.BoxName };
 			Fill(item.DropDownItems, owner);   // filled now too, so the zoom finds a drop-down to scale
+			// Windows hides a menu's tooltip after 5 seconds, too soon for a preset's summary. The menu's ToolTip
+			// isn't public; without it the tips still show, only for less time.
+			if (typeof(ToolStrip).GetProperty("ToolTip", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(item.DropDown) is ToolTip tip)
+				tip.AutoPopDelay = TipText.ShowMs;
 			item.DropDownOpening += (s, e) =>
 			{
 				Fill(item.DropDownItems, owner);
