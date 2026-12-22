@@ -15,7 +15,7 @@ dotnet test InventoryKamera.Tests\InventoryKamera.Tests.csproj -c Release -p:Pla
 - The exe asks for Administrator rights (UAC) on launch, so the agent can't run it. The user launches it.
 - The dev build shares `%LOCALAPPDATA%\InventoryKamera\settings.json` with the user's 1.4.5 install.
 - Tests (`InventoryKamera.Tests`, MSTest) are offline only. They never launch Genshin or send input. Run them in **both** Debug and Release: test order differs, and a test that touches `GenshinProcesor` without the `MaterialQuantityTests` isolation sandbox breaks its static initializer for the whole run.
-- Some tests use the user's private screenshots, logs and exports from the folder in `IK_TEST_IMAGES` (the vault's `Inventory Kamera Fork\Test images`). Without it they are skipped. Never copy those files into the repo.
+- Some tests use the user's private screenshots, logs and exports from the folder in `IK_TEST_IMAGES` (its location is in `CLAUDE.local.md`). Without it they are skipped. Never copy those files into the repo.
 - If the user has the app open, the Release exe is locked and the build fails with MSB3027. Build Debug instead, or ask them to close it.
 - `.resx` images are embedded with `GenerateResourceUsePreserializedResources`, which needs `System.Resources.Extensions` at runtime. `SmokeTests.EmbeddedResourcesLoad` guards this.
 
@@ -25,7 +25,7 @@ dotnet test InventoryKamera.Tests\InventoryKamera.Tests.csproj -c Release -p:Pla
 - GOOD export: `InventoryKamera/data/GOOD.cs` writes `genshinData_GOOD_yyyy_MM_dd_HH_mm.json` to the Output Path setting (default `<exe dir>\GenshinData`).
 - Lookup tables: `inventorylists/{characters,weapons,artifacts,materials}.json` + `version.txt` next to the exe. These files are not in git. `data/DatabaseManager.cs` generates them from Dimbreath/AnimeGameData2 on GitLab (TextMap + ExcelBinOutput). The updater regenerates them, so fix the generator, not the JSON. Non-force updates rebuild every character from the game data and replace a saved entry only when it differs; entries not in the game data (mannequins, custom) are kept.
 - Logs: `<exe dir>\logging\InventoryKamera.log` and `InventoryKamera.debug.log`, plus failed-OCR screenshots in `logging\{characters,weapons,artifacts,materials}\`. These folders are wiped at the start of each scan.
-- The user's 1.4.5 evidence: logs in `C:\Users\rande\Documents\Inventory.Kamera.v1.4.5\logging\`, exports in `C:\Users\rande\Documents\InventoryKamera\Player\`. Logs are large, so grep them instead of reading them whole. Logs and exports are account data, so never commit them.
+- The user's 1.4.5 evidence: logs and exports, at the paths in `CLAUDE.local.md` (a private file that is not in Git). Logs are large, so grep them instead of reading them whole. Logs and exports are account data, so never commit them.
 
 ## Testing
 

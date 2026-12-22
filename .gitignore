@@ -368,3 +368,6 @@ FodyWeavers.xsd
 
 # Local UI mockups (not part of the app)
 .mockups/
+
+# Private notes for AI agents (paths on this PC)
+CLAUDE.local.md
