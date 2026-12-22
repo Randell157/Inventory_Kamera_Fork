@@ -6,7 +6,7 @@ This scanner exports in `.GOOD`, a JSON-based exporting format, which allows you
 
 > **Origin:** this project started as a fork of [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera) (1.4.5), which is itself a fork of the original [Andrewthe13th/Inventory_Kamera](https://github.com/Andrewthe13th/Inventory_Kamera). It is now maintained as its own repository. See [Credits](#credits).
 
-> **AI disclosure:** this fork's changes were written with [Claude Code](https://claude.com/claude-code) using Claude Opus 5.5. See [AI-assisted development](#ai-assisted-development).
+> **AI disclosure:** this fork's changes were written with [Claude Code](https://claude.com/claude-code) (Claude models) and [Google Antigravity](https://antigravity.google) (Gemini models). See [AI-assisted development](#ai-assisted-development).
 
 ## Download
 [LATEST DOWNLOAD HERE](https://github.com/Randell157/Inventory_Kamera_Fork/releases/latest) <- CLICK ME NOT THE "CODE" BUTTON NEAR THE TOP OF THIS PAGE
@@ -340,7 +340,7 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 
 ## AI-assisted development
 
-The changes in this fork, from version 1.5.0 on, were made with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding tool, using the Claude Opus 5.5 model. Claude Code wrote the code, tests and documentation changes. The maintainer directed the work, reviewed it, and checked each fix with real in-game scans before it was committed. Commits written this way carry a `Co-Authored-By: Claude` line.
+The changes in this fork, from version 1.5.0 on, were made with AI coding tools: [Claude Code](https://claude.com/claude-code) (Anthropic's Claude models) and, from version 1.10.0, also [Google Antigravity](https://antigravity.google) (Google's Gemini models). These tools wrote the code, tests and documentation changes. The maintainer directed the work, reviewed it, and checked fixes with real in-game scans before they were committed. Commits written this way generally carry a `Co-Authored-By:` line naming Claude or Gemini.
 
 The code inherited from Andrewthe13th, taiwenlee and dmitry-shishkin (see [Credits](#credits)) is their own work and is not covered by this note.
 
