@@ -11,10 +11,11 @@ dotnet build InventoryKamera.sln -c Release -p:Platform=x64
 dotnet test InventoryKamera.Tests\InventoryKamera.Tests.csproj -c Release -p:Platform=x64
 ```
 
-- App output: `InventoryKamera\bin\x64\Release\`, the same file set as the 1.4.5 release plus `System.Resources.Extensions.dll`. Run the exe from that folder, because logs and lookup tables are relative to the working directory. Copy `inventorylists\` from the 1.4.5 install into it to skip the first-launch download.
+- App output: `InventoryKamera\bin\x64\Release\`, the same file set as the 1.4.5 release plus `System.Resources.Extensions.dll`. Run the exe from that folder, because logs and lookup tables are relative to the working directory. Copy `inventorylists\` from the installed copy into it to skip the first-launch download.
 - The exe asks for Administrator rights (UAC) on launch, so the agent can't run it. The user launches it.
-- The dev build shares `%LOCALAPPDATA%\InventoryKamera\settings.json` with the user's 1.4.5 install.
+- The dev build shares `%LOCALAPPDATA%\InventoryKamera\settings.json` with the user's installed copy.
 - Tests (`InventoryKamera.Tests`, MSTest) are offline only. They never launch Genshin or send input. Run them in **both** Debug and Release: test order differs, and a test that touches `GenshinProcesor` without the `MaterialQuantityTests` isolation sandbox breaks its static initializer for the whole run.
+- Before a full test run, set `IK_TEST_IMAGES` (it is not set by default; the path is in `CLAUDE.local.md`), and check the result shows no unexpected skips.
 - Some tests use the user's private screenshots, logs and exports from the folder in `IK_TEST_IMAGES` (its location is in `CLAUDE.local.md`). Without it they are skipped. Never copy those files into the repo.
 - If the user has the app open, the Release exe is locked and the build fails with MSB3027. Build Debug instead, or ask them to close it.
 - `.resx` images are embedded with `GenerateResourceUsePreserializedResources`, which needs `System.Resources.Extensions` at runtime. `SmokeTests.EmbeddedResourcesLoad` guards this.
@@ -25,7 +26,7 @@ dotnet test InventoryKamera.Tests\InventoryKamera.Tests.csproj -c Release -p:Pla
 - GOOD export: `InventoryKamera/data/GOOD.cs` writes `genshinData_GOOD_yyyy_MM_dd_HH_mm.json` to the Output Path setting (default `<exe dir>\GenshinData`).
 - Lookup tables: `inventorylists/{characters,weapons,artifacts,materials}.json` + `version.txt` next to the exe. These files are not in git. `data/DatabaseManager.cs` generates them from Dimbreath/AnimeGameData2 on GitLab (TextMap + ExcelBinOutput). The updater regenerates them, so fix the generator, not the JSON. Non-force updates rebuild every character from the game data and replace a saved entry only when it differs; entries not in the game data (mannequins, custom) are kept.
 - Logs: `<exe dir>\logging\InventoryKamera.log` and `InventoryKamera.debug.log`, plus failed-OCR screenshots in `logging\{characters,weapons,artifacts,materials}\`. These folders are wiped at the start of each scan.
-- The user's 1.4.5 evidence: logs and exports, at the paths in `CLAUDE.local.md` (a private file that is not in Git). Logs are large, so grep them instead of reading them whole. Logs and exports are account data, so never commit them.
+- The user's own logs and exports: paths are in `CLAUDE.local.md` (a private file that is not in Git). Logs are large, so grep them instead of reading them whole. Logs and exports are account data, so never commit them.
 
 ## Testing
 
