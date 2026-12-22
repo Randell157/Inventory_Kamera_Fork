@@ -31,7 +31,7 @@ dotnet test InventoryKamera.Tests\InventoryKamera.Tests.csproj -c Release -p:Pla
 
 The agent can't run Genshin. Live verification means the user runs a scan and shares the logs and exports. Prefer logic that can be tested offline, such as parsing a saved PNG or a recorded data file.
 
-Each OCR bug ends with a test that reads the failing screenshot from `IK_TEST_IMAGES` and checks the expected value. Fix and re-run for up to 3 rounds, then report what still fails.
+Each OCR bug ends with a test that reads the failing screenshot from `IK_TEST_IMAGES` and checks the expected value. Fix and re-run for up to 3 rounds, then report what still fails. (That is the OCR fix/re-run loop; fresh-reviewer rounds in `docs/REVIEW_RUBRIC.md` are 1 normal, max 2.)
 
 ## Rules
 

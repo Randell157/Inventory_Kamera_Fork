@@ -17,7 +17,7 @@ A fresh reviewer checks a change against this rubric before the change is report
    - looks (Classic, Advanced, Simple) the change doesn't handle;
    - static state in `GenshinProcesor`;
    - code that C# 7.3 / .NET Framework 4.7.2 can't compile or run.
-4. Fix what fails and review again, for at most 3 rounds. If anything still fails after round 3, stop and report what fails and why.
+4. Check each finding against the code, since the reviewer can be wrong, and fix the ones that hold up. One round is normal; do a second only for a release or a risky change, and never more than two. If anything still fails after that, stop and report what fails and why.
 5. If the reviewer flags something that was intended, explain the choice in the report instead of changing it.
 
 ## Rubric
