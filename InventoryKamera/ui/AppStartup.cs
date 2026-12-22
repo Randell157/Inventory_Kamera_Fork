@@ -83,7 +83,7 @@ namespace InventoryKamera
 			}
 
 			// 1.10.0: scan presets. Settings without a pick open on the built-in they match exactly (a new
-			// install's defaults are Standard scan), else Custom; no scan setting changes here.
+			// install's defaults are Standard scan), else on Standard scan (edited); no scan setting changes here.
 			var preset = ScanPresets.PickAtStartup(settings);
 			if (preset != null)
 				Logger.Info("{0}: scan preset set to {1}", hadSettings ? "Existing settings" : "New install", preset);

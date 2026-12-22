@@ -71,7 +71,7 @@ namespace InventoryKamera.Tests
 		{
 			var settings = Launch();
 			var builtIns = ScanPresets.BuiltIns(settings);
-			CollectionAssert.AreEqual(new[] { "Standard scan", "Full complete scan", "Genshin Optimizer update", "Nothing" },
+			CollectionAssert.AreEqual(new[] { "Standard scan", "Full complete scan", "Genshin Optimizer", "Nothing" },
 				builtIns.Select(p => p.Name).ToArray());
 			Assert.AreEqual(15, ScanPresets.Names.Length);
 			foreach (var preset in builtIns)
@@ -209,7 +209,7 @@ namespace InventoryKamera.Tests
 		public void OldSettingsMatchingABuiltInExactlyOpenOnIt()
 		{
 			WriteOldFile(json => { json["ScanCharDevItems"] = "False"; json["ScanMaterials"] = "False"; });
-			Assert.AreEqual("Genshin Optimizer update", ScanPresets.PickAtStartup(Launch()));
+			Assert.AreEqual("Genshin Optimizer", ScanPresets.PickAtStartup(Launch()));
 
 			WriteOldFile(json => { });   // a Simple user who clicked "Use standard settings"
 			Assert.AreEqual("Standard scan", ScanPresets.PickAtStartup(Launch()));
@@ -256,7 +256,7 @@ namespace InventoryKamera.Tests
 			AssertValues(customs[0], settings);
 			foreach (var name in ScanPresets.Names) Assert.AreEqual(weekly.Values[name], customs[0].Values[name], "after restart: " + name);
 			Assert.IsFalse(ScanPresets.IsEdited(settings));
-			CollectionAssert.AreEqual(new[] { "Standard scan", "Full complete scan", "Genshin Optimizer update", "Nothing", "Weekly 5★" },
+			CollectionAssert.AreEqual(new[] { "Standard scan", "Full complete scan", "Genshin Optimizer", "Nothing", "Weekly 5★" },
 				ScanPresets.All(settings).Select(p => p.Name).ToArray(), "built-ins first, then yours");
 
 			// Picking another and coming back applies the saved values.
@@ -293,7 +293,7 @@ namespace InventoryKamera.Tests
 			var refused = new[] {
 				("", "Type a name"), ("   ", "Type a name"), (null, "Type a name"),
 				("standard SCAN", "the app uses"), ("custom", "the app uses"), ("DEFAULT", "the app uses"), ("NOTHING", "the app uses"),
-				("Full complete scan ", "the app uses"), ("genshin optimizer update", "the app uses"),
+				("Full complete scan ", "the app uses"), ("genshin optimizer", "the app uses"),
 				("my preset", "already have"), (" MY PRESET ", "already have"),
 				(new string('a', 41), "40 characters"), ("Weekly (edited)", "(edited)"),
 			};

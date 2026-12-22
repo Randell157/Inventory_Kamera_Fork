@@ -955,8 +955,9 @@ namespace InventoryKamera
 			{
 				if (strip.RenderMode == ToolStripRenderMode.ManagerRenderMode) strip.RenderMode = ToolStripRenderMode.System;
 				strip.Renderer = MenusFor(p);
-				strip.BackColor = p.MenuBack;
-				strip.ForeColor = p.MenuBarText;
+				bool topLevel = strip is MenuStrip;
+				strip.BackColor = topLevel ? p.MenuBack : p.MenuDrop;
+				strip.ForeColor = topLevel ? p.MenuBarText : p.Text;
 			}
 			else
 			{

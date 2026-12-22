@@ -466,9 +466,13 @@ namespace InventoryKamera
         // at 100 % (live 2026-11-22: "Select" cut off after 175 % → 100 %).
         private void AlignSelectButton()
         {
+            if (OutputPath_TextBox.Top < 0) OutputPath_TextBox.Top = 0;
             FileSelectButton.Top = OutputPath_TextBox.Top;
             FileSelectButton.Height = OutputPath_TextBox.Height;
             FileSelectButton.Width = OutputPath_TextBox.Left - FileSelectButton.Left;
+            // In Gacha Savior themes Theme sets FlatStyle.Flat; UseCompatibleTextRendering keeps "Select"
+            // vertically centered without bottom clipping at the button's 18 px height.
+            FileSelectButton.UseCompatibleTextRendering = true;
         }
 
         // The heading's box ends where the dark panel starts (it used to size itself and ran 6 px under it).

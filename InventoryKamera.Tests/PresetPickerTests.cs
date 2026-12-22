@@ -66,7 +66,7 @@ namespace InventoryKamera.Tests
 		{
 			Isolated((s, simple, advanced, classic) =>
 			{
-				CollectionAssert.AreEqual(new[] { "[Default]", "Standard scan", "Full complete scan", "Genshin Optimizer update", "Nothing" }, simple.Presets.Lines.ToArray(), "no Custom entry");
+				CollectionAssert.AreEqual(new[] { "[Default]", "Standard scan", "Full complete scan", "Genshin Optimizer", "Nothing" }, simple.Presets.Lines.ToArray(), "no Custom entry");
 				Assert.AreEqual("Standard scan", simple.Presets.Shown, "a new install");
 				Assert.AreEqual("Standard scan", advanced.Presets.Shown);
 				Assert.AreEqual("Preset: Standard scan ▾", classic.Presets.Text);
@@ -203,10 +203,10 @@ namespace InventoryKamera.Tests
 
 				var menu = new ToolStripMenuItem().DropDownItems;
 				PresetMenu.Fill(menu, classic);
-				CollectionAssert.AreEqual(new[] { "Default [off]", "Standard scan", "Full complete scan", "Genshin Optimizer update", "Nothing", "Custom [off]", "Weekly 5★ ✓", "—",
+				CollectionAssert.AreEqual(new[] { "Default [off]", "Standard scan", "Full complete scan", "Genshin Optimizer", "Nothing", "Custom [off]", "Weekly 5★ ✓", "—",
 					"Save as preset…", "Reset to “Weekly 5★”", "Save changes to “Weekly 5★”", "Rename “Weekly 5★”…", "—", "Delete “Weekly 5★”…" }, Texts(menu.Cast<ToolStripItem>()));
 				Assert.AreEqual(PresetText.Summary(ScanPresets.BuiltIns(s)[1]), menu[2].ToolTipText, "Classic: the summary on hover");
-				CollectionAssert.AreEqual(new[] { "[Default]", "Standard scan", "Full complete scan", "Genshin Optimizer update", "Nothing", "[Custom]", "Weekly 5★" }, simple.Presets.Lines.ToArray());
+				CollectionAssert.AreEqual(new[] { "[Default]", "Standard scan", "Full complete scan", "Genshin Optimizer", "Nothing", "[Custom]", "Weekly 5★" }, simple.Presets.Lines.ToArray());
 
 				// Advanced's buttons (4A): all five always there, greyed when they don't apply; Save blue, Delete red.
 				var p = advanced.Presets;
@@ -285,6 +285,97 @@ namespace InventoryKamera.Tests
 				Assert.IsTrue(wheel.Handled, "the wheel");
 				Assert.AreEqual("Standard scan (edited)", simple.Presets.Shown);
 				Assert.AreEqual(40m, s.MinimumWeaponLevel);
+			});
+		}
+
+		[System.Runtime.InteropServices.DllImport("user32.dll")]
+		private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+
+		// Release review: arrow keys then Enter in the open list raised the choice twice, so "Unsaved changes" opened
+		// twice and Save changes in both saved the other preset's boxes over yours. Real keys, sent to a real list.
+		[TestMethod]
+		public void KeysInTheOpenListAskOnceAndEscShowsThePickAgain()
+		{
+			Isolated((s, simple, advanced, classic) =>
+			{
+				s.ScanMaterials = false;
+				Assert.IsNull(ScanPresets.SaveAs(s, "Mine"));
+
+				int asked = 0;
+				PresetDialog.Shower = (dialog, owner) =>
+				{
+					asked++;
+					Application.DoEvents();   // a modal window pumps messages: a second queued choice would run here
+					return DialogResult.Yes;  // Save changes
+				};
+
+				using (var window = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false, Size = new Size(700, 200) })
+				using (var tips = new ToolTip())
+				using (var picker = new PresetPicker(window, window, 10, 10, 520, tips))
+				{
+					window.Show();
+					void Keys_(params Keys[] keys)
+					{
+						picker.Box.Focus();
+						picker.Box.DroppedDown = true;
+						Application.DoEvents();
+						Assert.IsTrue(picker.Box.DroppedDown, "the list is open");
+						foreach (var key in keys)
+						{
+							SendMessage(picker.Box.Handle, 0x100, (IntPtr)(int)key, IntPtr.Zero);   // WM_KEYDOWN
+							Application.DoEvents();
+						}
+						Assert.IsFalse(picker.Box.DroppedDown, "the list closed");
+					}
+
+					// "Mine" is the last line; Up steps over the "Custom" heading to "Nothing".
+					s.NumOfCharToScan = 7;   // Mine (edited)
+					Keys_(Keys.Up, Keys.Enter);
+					Assert.AreEqual(1, asked, "arrow + Enter asks once");
+					Assert.AreEqual("Nothing", picker.Shown);
+					Assert.AreEqual("Nothing", ScanPresets.Selected(s));
+					var mine = ScanPresets.Find(s, "Mine");
+					Assert.AreEqual(7, mine.Values["NumOfCharToScan"], "the edit was saved in “Mine”");
+					Assert.AreEqual(true, mine.Values["ScanWeapons"], "“Mine” didn't get Nothing's boxes");
+
+					Keys_(Keys.End, Keys.Enter);
+					Assert.AreEqual("Mine", ScanPresets.Selected(s), "End + Enter still picks");
+					Keys_(Keys.Up, Keys.Enter);
+					Assert.AreEqual("Nothing", ScanPresets.Selected(s), "and so does a second arrow + Enter");
+					Assert.AreEqual(1, asked, "nothing edited, nothing asked");
+
+					foreach (var key in new[] { Keys.End, Keys.Up })
+					{
+						Keys_(key, Keys.Escape);
+						Assert.AreEqual("Nothing", ScanPresets.Selected(s), key + " + Esc picks nothing");
+						Assert.AreEqual("Nothing", picker.Shown, key + " + Esc: the box shows the pick again");
+						Assert.AreEqual(picker.IndexOf("Nothing"), picker.Box.SelectedIndex);
+					}
+				}
+			});
+		}
+
+		// Windows takes a single & in a menu as a shortcut mark and hides it.
+		[TestMethod]
+		public void AnAmpersandInANameShowsInTheMenus()
+		{
+			Isolated((s, simple, advanced, classic) =>
+			{
+				Assert.IsNull(ScanPresets.SaveAs(s, "R&D team"));
+				s.NumOfCharToScan = 5;
+				Assert.AreEqual("Preset: R&&D team (edited) ▾", classic.Presets.Text);
+				Assert.AreEqual("R&D team (edited)", classic.Presets.ToolTipText, "tooltips show & as it is");
+				CollectionAssert.AreEqual(new[] { "Save as preset…", "Reset to “R&&D team”", "Save changes to “R&&D team”", "Rename “R&&D team”…", "—", "Delete “R&&D team”…" },
+					Texts(PresetMenu.ManageItems(simple)));
+				var menu = new ToolStripMenuItem().DropDownItems;
+				PresetMenu.Fill(menu, classic);
+				var item = menu.OfType<ToolStripMenuItem>().Single(i => i.Checked);
+				Assert.AreEqual("R&&D team", item.Text);
+				Assert.AreEqual("R&D team (edited)", simple.Presets.Shown, "the drop-down draws & itself");
+
+				PresetMenu.ManageItems(simple)[2].PerformClick();   // Save changes: the real name is used
+				Assert.AreEqual(5, ScanPresets.Find(s, "R&D team").Values["NumOfCharToScan"]);
+				Assert.AreEqual("Preset: " + new string('W', 22) + "&&… ▾", PresetText.ClassicTitle(new string('W', 22) + "&" + new string('W', 9), false), "cut by what shows, then escaped");
 			});
 		}
 
@@ -398,7 +489,8 @@ namespace InventoryKamera.Tests
 							foreach (var button in row.OfType<Button>())
 							{
 								int need = TextRenderer.MeasureText(button.Text, button.Font).Width;
-								Assert.IsTrue(need + 6 <= button.Width, $"{at}: \"{button.Text}\" needs {need} px, button {button.Width}");
+								Assert.IsTrue(need + 8 <= button.Width,   // a Windows button wraps its text with less (Rename… lost its "…")
+									$"{at}: \"{button.Text}\" needs {need} px, button {button.Width}");
 							}
 							// Every default preset's name fits the box (the arrow takes about the box's height).
 							using (var g = picker.Box.CreateGraphics())
@@ -470,7 +562,7 @@ namespace InventoryKamera.Tests
 					Theme.Set(theme);
 					foreach (int zoom in new[] { 100, 175, 300 })
 						foreach (var make in new Func<PresetDialog>[] { PresetDialog.ForSaveAs, () => PresetDialog.ForRename(own.Name), () => PresetDialog.ForDelete("Weekly"),
-							() => PresetDialog.ForSwitch(standard, "Genshin Optimizer update"), () => PresetDialog.ForSwitch(own, "Genshin Optimizer update") })
+							() => PresetDialog.ForSwitch(standard, "Genshin Optimizer"), () => PresetDialog.ForSwitch(own, "Genshin Optimizer") })
 							using (var dialog = make())
 							{
 								Zoom.Apply(dialog, zoom);

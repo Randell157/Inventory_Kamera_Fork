@@ -31,10 +31,12 @@ namespace InventoryKamera
 		internal const string SaveAsTip = "Save the boxes as they are now as a new preset", SaveTip = "Save your changes to this preset",
 			ResetTip = "Put this preset's boxes back", RenameTip = "Rename this preset", DeleteTip = "Delete this preset";
 
-		internal static string SaveChanges(string name) => $"Save changes to “{name}”";
-		internal static string ResetItem(string name) => $"Reset to “{name}”";
-		internal static string RenameItem(string name) => $"Rename “{name}”…";
-		internal static string DeleteItem(string name) => $"Delete “{name}”…";
+		/// <summary>A preset's name as menu text: a single &amp; is a shortcut mark there and isn't shown.</summary>
+		internal static string InMenu(string name) => name.Replace("&", "&&");
+		internal static string SaveChanges(string name) => $"Save changes to “{InMenu(name)}”";
+		internal static string ResetItem(string name) => $"Reset to “{InMenu(name)}”";
+		internal static string RenameItem(string name) => $"Rename “{InMenu(name)}”…";
+		internal static string DeleteItem(string name) => $"Delete “{InMenu(name)}”…";
 		internal static string RenamePrompt(string name) => $"New name for “{name}”";
 		internal static string DeletePrompt(string name) => $"Delete the preset “{name}”?";
 		internal static string SwitchPrompt(string from, string to) => $"You changed some boxes since picking “{from}”. Switch to “{to}” and lose those changes?";
@@ -44,7 +46,7 @@ namespace InventoryKamera
 		// bar); a longer name is cut with "…" and shown whole in the tooltip.
 		internal const int ClassicNameMax = 24;
 		internal static string ClassicTitle(string name, bool edited) =>
-			"Preset: " + (name.Length > ClassicNameMax ? name.Substring(0, ClassicNameMax - 1).TrimEnd() + "…" : name) + (edited ? " " + Edited : "") + " ▾";
+			"Preset: " + InMenu(name.Length > ClassicNameMax ? name.Substring(0, ClassicNameMax - 1).TrimEnd() + "…" : name) + (edited ? " " + Edited : "") + " ▾";
 
 		/// <summary>What a preset scans, one section a line (the hover summary).</summary>
 		internal static string Summary(ScanPreset preset)
@@ -138,7 +140,7 @@ namespace InventoryKamera
 			var picked = ScanPresets.Picked(Settings);
 			ToolStripMenuItem Item(ScanPreset preset)
 			{
-				var item = new ToolStripMenuItem(preset.Name) { Checked = picked.Name == preset.Name, Enabled = idle, ToolTipText = PresetText.Summary(preset) };
+				var item = new ToolStripMenuItem(PresetText.InMenu(preset.Name)) { Checked = picked.Name == preset.Name, Enabled = idle, ToolTipText = PresetText.Summary(preset) };
 				item.Click += (s, e) => Pick(owner, preset);
 				return item;
 			}
@@ -200,6 +202,7 @@ namespace InventoryKamera
 		private List<(string Text, bool Heading)> entries = new List<(string, bool)>();
 		private bool edited;
 		private int shownSummary = -1;
+		private bool choosing;   // a choice is queued or its question is open
 
 		internal PresetPicker(Form owner, Control parent, int x, int y, int width, ToolTip tips, bool buttons = false)
 		{
@@ -214,13 +217,29 @@ namespace InventoryKamera
 			Box.DrawItem += DrawItem;
 			// The user's choice only, never Refresh's. Run once Windows has finished the selection (review): the
 			// "Unsaved changes" question is a modal window, which shouldn't open while the list is closing.
+			// Once per choice: after an arrow key (which sets SelectedIndex below), Enter raises this twice, and a
+			// second question over the first could save the other preset's boxes over yours (release review).
 			Box.SelectionChangeCommitted += (s, e) =>
 			{
+				if (choosing) return;
+				choosing = true;
 				int chosen = Box.SelectedIndex;
-				if (Box.IsHandleCreated) Box.BeginInvoke((MethodInvoker)(() => Choose(chosen)));
-				else Choose(chosen);
+				void ChooseOnce()
+				{
+					try { Choose(chosen); }
+					finally { choosing = false; }
+				}
+				if (Box.IsHandleCreated) Box.BeginInvoke((MethodInvoker)ChooseOnce);
+				else ChooseOnce();
 			};
-			Box.DropDownClosed += (s, e) => { summaryTip.Hide(Box); shownSummary = -1; };
+			Box.DropDownClosed += (s, e) =>
+			{
+				summaryTip.Hide(Box);
+				shownSummary = -1;
+				// Closed without a choice (Esc): End, Home or a typed letter may have moved the box to another line,
+				// so show the picked preset again.
+				if (Box.IsHandleCreated) Box.BeginInvoke((MethodInvoker)(() => { if (!choosing && !Box.DroppedDown) Refresh(); }));
+			};
 			// Review: on a closed box, arrow keys, typing and the mouse wheel would pick the next preset at once.
 			// Closed, they do nothing; the list opens with a click, Alt+Down or F4, and a choice there applies.
 			Box.KeyDown += (s, e) =>
@@ -261,15 +280,16 @@ namespace InventoryKamera
 			{
 				// Right to left from the row's end; the drop-down takes what's left.
 				// Save as… and Save need extra room in Nunito Sans (Save as… word-wraps on space; Save is Bold).
-				// Keeps the drop-down >= 172 px so "Genshin Optimizer update" still fits at 100%.
+				// Rename… needs 67 px as a Windows button (Light); at 66 the "…" wrapped out of sight.
+				// Keeps the drop-down >= 172 px so "Genshin Optimizer" still fits at 100%.
 				var specs = new (string Text, int Width, string Tip, Action Click)[] {
 					(PresetText.SaveAsButton, 72, PresetText.SaveAsTip, () => PresetDialog.SaveAs(owner)),
 					(PresetText.SaveButton, 50, PresetText.SaveTip, () => ScanPresets.Overwrite(Settings, ScanPresets.Picked(Settings).Name)),
 					(PresetText.ResetButton, 46, PresetText.ResetTip, () => ScanPresets.Reset(Settings)),
-					(PresetText.RenameButton, 66, PresetText.RenameTip, () => PresetDialog.Rename(owner, ScanPresets.Picked(Settings).Name)),
+					(PresetText.RenameButton, 70, PresetText.RenameTip, () => PresetDialog.Rename(owner, ScanPresets.Picked(Settings).Name)),
 					(PresetText.DeleteButton, 52, PresetText.DeleteTip, () => PresetDialog.Delete(owner, ScanPresets.Picked(Settings).Name)),
 				};
-				const int gap = 3;
+				const int gap = 2;
 				int right = x + width, total = specs.Sum(b => b.Width) + gap * (specs.Length - 1);
 				int left = right - total;
 				var made = new List<Button>();

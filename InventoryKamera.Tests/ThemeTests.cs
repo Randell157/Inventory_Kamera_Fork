@@ -649,6 +649,11 @@ namespace InventoryKamera.Tests
 							Assert.AreEqual(p.Back.ToArgb(), form.BackColor.ToArgb(), $"{when}: {name} BackColor");
 							Assert.AreEqual(p.Text.ToArgb(), form.ForeColor.ToArgb(), $"{when}: {name} ForeColor");
 							Assert.AreEqual(p.MenuBack.ToArgb(), form.MainMenuStrip.BackColor.ToArgb(), $"{when}: {name} MenuBack");
+							foreach (ToolStripDropDownItem item in form.MainMenuStrip.Items.OfType<ToolStripDropDownItem>())
+							{
+								Assert.AreEqual(p.MenuDrop.ToArgb(), item.DropDown.BackColor.ToArgb(), $"{when}: {name} {item.Text} DropDown BackColor");
+								Assert.AreEqual(p.Text.ToArgb(), item.DropDown.ForeColor.ToArgb(), $"{when}: {name} {item.Text} DropDown ForeColor");
+							}
 							Assert.AreEqual("Nunito Sans", form.Font.FontFamily.Name, $"{when}: {name} body font");
 							Assert.IsNotNull(form.MainMenuStrip.Items.Find(UpdateMark.ButtonName, false).FirstOrDefault(), $"{when}: {name} UpdateMark button present");
 							var scan = Field<Button>(form, "scan");
@@ -893,8 +898,8 @@ namespace InventoryKamera.Tests
 								() => PresetDialog.ForSaveAs(),
 								() => PresetDialog.ForRename(own.Name),
 								() => PresetDialog.ForDelete("Weekly"),
-								() => PresetDialog.ForSwitch(standard, "Genshin Optimizer update"),
-								() => PresetDialog.ForSwitch(own, "Genshin Optimizer update"),
+								() => PresetDialog.ForSwitch(standard, "Genshin Optimizer"),
+								() => PresetDialog.ForSwitch(own, "Genshin Optimizer"),
 							};
 							foreach (var make in dialogs)
 								using (var d = make())

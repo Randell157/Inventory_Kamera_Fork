@@ -38,7 +38,7 @@ namespace InventoryKamera
 		internal const string DefaultHeading = "Default", CustomHeading = "Custom";
 		internal const string Standard = "Standard scan";
 		internal const string Full = "Full complete scan";
-		internal const string Optimizer = "Genshin Optimizer update";
+		internal const string Optimizer = "Genshin Optimizer";
 		internal const string Nothing = "Nothing";
 		internal const int MaxNameLength = 40;
 		private const string EditedSuffix = "(edited)";
