@@ -88,7 +88,7 @@ Inventory Kamera has three looks; switch between them from the `View` menu (your
 
 In Simple and Advanced, the `Help` menu opens this fork's pages in your browser: `GitHub page`, `Latest releases` and `Report a problem (Issue page)`. Classic has the same links on its window (`Github Mainpage`, `Latest Releases`, `Issue Page`).
 
-Next to the Scan button, every look shows which Genshin version its game data is for ("Game data: Genshin 7.2"). When the daily update check finds newer game data, a "7.3 available" link opens the Updates window; if the game data is missing, "Get it" downloads it. While the status line needs the room (during a scan, for example), the line steps aside.
+Next to the Scan button, every look shows which Genshin version its game data is for ("Game data: Genshin 7.3"). When the daily update check finds newer game data, a "7.4 available" link opens the Updates window; if the game data is missing, "Get it" downloads it. While the status line needs the room (during a scan, for example), the line steps aside.
 
 Before starting the scanner, you can (optionally) edit the following options:
 
@@ -261,6 +261,9 @@ Inventory Kamera only supports _**English**_ currently. This limitation is due t
 ## Changes since taiwenlee's 1.4.5
 
 Everything this project changed compared to [taiwenlee/Inventory_Kamera](https://github.com/taiwenlee/Inventory_Kamera) 1.4.5, the version it started from. The version in brackets is the release that brought it. Exports are still GOOD format, and settings from 1.4.5 carry over. Each release's full notes are on the [releases page](https://github.com/Randell157/Inventory_Kamera_Fork/releases).
+
+### Not released yet
+- Number-box up/down arrows are now dark right away when the app starts in Dark or Gacha Savior dark (before, they stayed white until you switched themes with the window open).
 
 ### Look and feel
 - Pointing at one of the four built-in scan presets (`Standard scan`, `Full complete scan`, `Genshin Optimizer`, `Nothing`) in the open `Preset` list or Classic's `Preset` menu now shows a short description of what it is for, above the list of sections it scans (`Nothing` shows just the description). In Classic, the menu's pop-ups now stay up for 20 seconds instead of 5, long enough to read them. (1.10.1)

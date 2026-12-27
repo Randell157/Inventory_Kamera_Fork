@@ -281,7 +281,7 @@ namespace InventoryKamera
 					}
 					else
                     {
-                        Logger.Debug("Could not parse character name/element (Atempt {0}/{1}). Retrying...", attempts+1, maxAttempts);
+                        Logger.Debug("Could not parse character name/element (Attempt {0}/{1}). Retrying...", attempts+1, maxAttempts);
                         bm.Save($"./logging/characters/{bm.GetHashCode()}.png");
                     }
 				}

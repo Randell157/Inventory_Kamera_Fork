@@ -1022,6 +1022,17 @@ namespace InventoryKamera
 			Follow();
 		}
 
+		// Win32 theme name for a control's Windows-drawn parts (scrollbars, spin arrows, text/combo borders).
+		// NumericUpDown's child controls (UpDownButtons, UpDownEdit) create their handles after the parent's
+		// HandleCreated fires, so matching c.Parent is NumericUpDown ensures they get styled on first creation.
+		internal static string WindowsThemeFor(Control c)
+		{
+			if (c is NumericUpDown || c.Parent is NumericUpDown || c is ListBox || c is ScrollableControl && ((ScrollableControl)c).AutoScroll) return "DarkMode_Explorer";
+			if (c is TextBoxBase box) return box.Multiline ? "DarkMode_Explorer" : "DarkMode_CFD";
+			if (c is ComboBox) return "DarkMode_CFD";
+			return null;
+		}
+
 		// ---------------------------------------------------------------- what Windows draws
 		private static void WindowsStyle(Control c, ThemePalette p)
 		{
@@ -1032,10 +1043,7 @@ namespace InventoryKamera
 				SetWindowTheme(c.Handle, p != null ? "" : null, p != null ? "" : null);
 				return;
 			}
-			string style = null;
-			if (c is TextBoxBase box) style = box.Multiline ? "DarkMode_Explorer" : "DarkMode_CFD";
-			else if (c is ComboBox) style = "DarkMode_CFD";
-			else if (c is NumericUpDown || c is ListBox || c is ScrollableControl && ((ScrollableControl)c).AutoScroll) style = "DarkMode_Explorer";
+			string style = WindowsThemeFor(c);
 			if (style == null) return;
 			try
 			{

@@ -64,6 +64,20 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("Match Windows", Theme.MenuText(ThemeChoice.MatchWindows));
 		}
 
+		// 1.10.2: NumericUpDown child controls (UpDownButtons, UpDownEdit) create their handles after the
+		// parent's HandleCreated fires, so WindowsThemeFor must match c.Parent is NumericUpDown for fresh dark starts.
+		[TestMethod]
+		public void NumericUpDownPartsUseDarkExplorerTheme()
+		{
+			using (var nud = new NumericUpDown())
+			{
+				Assert.AreEqual("DarkMode_Explorer", Theme.WindowsThemeFor(nud));
+				Assert.IsTrue(nud.Controls.Count >= 2, "NumericUpDown has UpDownButtons and UpDownEdit children");
+				foreach (Control part in nud.Controls)
+					Assert.AreEqual("DarkMode_Explorer", Theme.WindowsThemeFor(part), $"{part.GetType().Name} should be styled on HandleCreated");
+			}
+		}
+
 		private static T Field<T>(object form, string name) =>
 			(T)form.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public).GetValue(form);
 
