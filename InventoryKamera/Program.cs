@@ -50,34 +50,33 @@ namespace InventoryKamera
 
         private static void ConfigureLogging()
         {
+            LogManager.Configuration = CreateLoggingConfiguration("./logging", "logging/archives");
+        }
+
+        internal static NLog.Config.LoggingConfiguration CreateLoggingConfiguration(string logDir, string archiveDir)
+        {
             var config = new NLog.Config.LoggingConfiguration();
 
-			var debugFile = new NLog.Targets.FileTarget("logfile")
+			var debugFile = new NLog.Targets.FileTarget("debugfile")
 			{
 				Layout = "${date:format=yyyy-MM-dd HH\\:mm\\:ss.fff}|${level:uppercase=true}|${logger:shortName=True}|${message:withexception=true}",
-				FileName = "./logging/InventoryKamera.debug.log",
-				ArchiveFileName = "logging/archives/InventoryKamera.{####}.debug.log",
-				ArchiveNumbering = NLog.Targets.ArchiveNumberingMode.Date,
-				ArchiveDateFormat = "yyyyMMddHHmmss",
+				FileName = logDir + "/InventoryKamera.debug.log",
+				ArchiveFileName = archiveDir + "/debug/InventoryKamera.debug.log",
+				ArchiveSuffixFormat = ".{1:yyyyMMddHHmmss}",
 				MaxArchiveFiles = 4,
-				ConcurrentWrites = true,
 				KeepFileOpen = true,
-				ArchiveOldFileOnStartup = true,
-				ArchiveFileKind = NLog.Targets.FilePathKind.Relative
+				ArchiveOldFileOnStartup = true
 			};
 
 			var logFile = new NLog.Targets.FileTarget("logfile")
 			{
 				Layout = "${date:format=yyyy-MM-dd HH\\:mm\\:ss.fff}|${level:uppercase=true}|${logger:shortName=True}|${message:withexception=true}",
-				FileName = "./logging/InventoryKamera.log",
-				ArchiveFileName = "logging/archives/InventoryKamera.{####}.log",
-				ArchiveNumbering = NLog.Targets.ArchiveNumberingMode.Date,
-				ArchiveDateFormat = "yyyyMMddHHmmss",
+				FileName = logDir + "/InventoryKamera.log",
+				ArchiveFileName = archiveDir + "/InventoryKamera.log",
+				ArchiveSuffixFormat = ".{1:yyyyMMddHHmmss}",
 				MaxArchiveFiles = 4,
-				ConcurrentWrites = true,
 				KeepFileOpen = true,
-				ArchiveOldFileOnStartup = true,
-				ArchiveFileKind = NLog.Targets.FilePathKind.Relative
+				ArchiveOldFileOnStartup = true
 			};
 
 			var logConsole = new NLog.Targets.ConsoleTarget("logconsole")
@@ -89,7 +88,7 @@ namespace InventoryKamera
 			config.AddRule(LogLevel.Debug, LogLevel.Fatal, debugFile);
 			config.AddRule(LogLevel.Info, LogLevel.Fatal, logFile);
 
-            LogManager.Configuration = config;
+            return config;
         }
 
         // ***also dllimport of that function***

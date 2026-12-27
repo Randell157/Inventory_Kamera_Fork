@@ -17,6 +17,9 @@
     <PackageReference Include="MSTest.TestFramework" Version="3.6.4" />
   </ItemGroup>
   <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\InventoryKamera\InventoryKamera.csproj" />
   </ItemGroup>
   <ItemGroup>

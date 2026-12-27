@@ -154,5 +154,53 @@ namespace InventoryKamera.Tests
         {
             Assert.AreEqual(49, Properties.Settings.Default.Slot1Key);
         }
+
+        [TestMethod]
+        public void LoggingWritesBothFilesAndKeepsFourArchivesOfEachAcrossRestarts()
+        {
+            string logDir = Path.Combine(Directory.GetCurrentDirectory(), "logging");
+            string archiveDir = Path.Combine(logDir, "archives");
+            string debugArchiveDir = Path.Combine(archiveDir, "debug");
+            string infoPath = Path.Combine(logDir, "InventoryKamera.log");
+            string debugPath = Path.Combine(logDir, "InventoryKamera.debug.log");
+            var stamp = new System.DateTime(2026, 12, 26, 10, 0, 0);
+
+            for (int run = 1; run <= 6; run++)
+            {
+                using (var factory = new LogFactory())
+                {
+                    factory.Configuration = global::InventoryKamera.Program.CreateLoggingConfiguration(logDir, archiveDir);
+                    var logger = factory.GetLogger("StartupFixTests");
+                    logger.Debug("debug-run-" + run);
+                    logger.Info("info-run-" + run);
+                    factory.Flush();
+                }
+
+                if (run == 1)
+                {
+                    Assert.IsTrue(File.Exists(infoPath), "info log created");
+                    Assert.IsTrue(File.Exists(debugPath), "debug log created");
+                    StringAssert.Contains(File.ReadAllText(infoPath), "info-run-1");
+                    Assert.IsFalse(File.ReadAllText(infoPath).Contains("debug-run-1"), "debug line excluded from info log");
+                    StringAssert.Contains(File.ReadAllText(debugPath), "debug-run-1");
+                }
+
+                if (run < 6)
+                {
+                    var ts = stamp.AddMinutes(run);
+                    File.SetLastWriteTime(infoPath, ts);
+                    File.SetLastWriteTime(debugPath, ts);
+                }
+            }
+
+            Assert.IsTrue(Directory.Exists(archiveDir), "info archive folder created");
+            Assert.IsTrue(Directory.Exists(debugArchiveDir), "debug archive folder created");
+            var infoArchives = Directory.GetFiles(archiveDir, "*.log", SearchOption.TopDirectoryOnly);
+            var debugArchives = Directory.GetFiles(debugArchiveDir, "*.log", SearchOption.TopDirectoryOnly);
+            Assert.AreEqual(4, infoArchives.Length, "expected 4 info archives, found " + infoArchives.Length);
+            Assert.AreEqual(4, debugArchives.Length, "expected 4 debug archives, found " + debugArchives.Length);
+            StringAssert.Contains(File.ReadAllText(infoPath), "info-run-6");
+            StringAssert.Contains(File.ReadAllText(debugPath), "debug-run-6");
+        }
     }
 }
