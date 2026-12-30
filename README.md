@@ -108,7 +108,7 @@ Before starting the scanner, you can (optionally) edit the following options:
 >
 > While scanning, **do not use your mouse or keyboard**. The scanner uses keyboard and mouse input to automate scanning.
 >
-> If you want to stop the scan early, press `ENTER` while it's scanning (once it's saving its files, it finishes). A popup confirms it, and a stopped scan doesn't save an export file.
+> If you want to stop the scan early, press any key, click, scroll or move the mouse while it's scanning. Once it's saving its files, it finishes. A popup confirms the stop, and a stopped scan doesn't save an export file. If you want only `ENTER` to stop it, untick `Options` → `Keyboard or mouse stops the scan`.
 >
 > The scan also stops by itself if Genshin stops being the window in front, for example after Alt-Tab.
 
@@ -264,6 +264,9 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 
 ### Not released yet
 - Number-box up/down arrows are now dark right away when the app starts in Dark or Gacha Savior dark (before, they stayed white until you switched themes with the window open).
+- **Touching the keyboard or mouse now stops a scan.** Press a key, click, scroll or move the mouse to stop it, just like with `ENTER`. Nothing is saved, and the app tells you what stopped the scan. A tiny bump of the mouse doesn't count. Moving the mouse in the first 2 seconds after you click `Scan Genshin` doesn't count either. This is on by default. If you want only `ENTER` to stop a scan, untick `Keyboard or mouse stops the scan` at the bottom of `Options`. You can do this in any look.
+- While this is on, the line by the Scan button reminds you to keep your hands off the keyboard and mouse.
+- The pop-ups in the menus now match the theme. Before, they were always white in Simple and Advanced. In Classic, they now follow the two Gacha Savior themes, and look the same as before in Light and Dark.
 
 ### Look and feel
 - Pointing at one of the four built-in scan presets (`Standard scan`, `Full complete scan`, `Genshin Optimizer`, `Nothing`) in the open `Preset` list or Classic's `Preset` menu now shows a short description of what it is for, above the list of sections it scans (`Nothing` shows just the description). In Classic, the menu's pop-ups now stay up for 20 seconds instead of 5, long enough to read them. (1.10.1)

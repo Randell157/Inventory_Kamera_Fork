@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
-using System.Reflection;
 using System.Windows.Forms;
 
 namespace InventoryKamera
@@ -181,10 +180,8 @@ namespace InventoryKamera
 		{
 			var item = new ToolStripMenuItem { AccessibleName = PresetText.BoxName };
 			Fill(item.DropDownItems, owner);   // filled now too, so the zoom finds a drop-down to scale
-			// Windows hides a menu's tooltip after 5 seconds, too soon for a preset's summary. The menu's ToolTip
-			// isn't public; without it the tips still show, only for less time.
-			if (typeof(ToolStrip).GetProperty("ToolTip", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(item.DropDown) is ToolTip tip)
-				tip.AutoPopDelay = TipText.ShowMs;
+			// Windows hides a menu's tooltip after 5 seconds, too soon for a preset's summary.
+			if (Theme.MenuTip(item.DropDown) is ToolTip tip) tip.AutoPopDelay = TipText.ShowMs;
 			item.DropDownOpening += (s, e) =>
 			{
 				Fill(item.DropDownItems, owner);

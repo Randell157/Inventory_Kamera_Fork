@@ -116,6 +116,9 @@
     <Setting Name="CountCurrency" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
+    <Setting Name="StopOnInput" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">True</Value>
+    </Setting>
     <Setting Name="ScanPresets" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>

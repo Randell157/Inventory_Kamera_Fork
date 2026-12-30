@@ -71,8 +71,12 @@ namespace InventoryKamera
             menuStrip1.ShowItemToolTips = true;   // a long preset name is cut in the bar; its tooltip has it whole
             DatabaseUpdateMenuItem.Text = "Updates…";
             UpdateMark.Attach(this, menuStrip1, DatabaseUpdateMenuItem);
+            // 1.10.2 (mockup "stop-on-input"): under Scan Speed Control, and the line under Scan Genshin.
+            StopItem = StopSwitch.AddTo(keysToolStripMenuItem, this);
+            StopSwitch.ShowHint(ScannerCancelInstructions_Label, this, StopText.ClassicHintOn, StopText.ClassicHintOff);
             foreach (var tip in new[] { ZeroMeansAllTooltips, equipWeaponToolTip, equipArtifactsToolTip, screenshotsToolTip, customNameToolTip })
                 Theme.Register(tip, this);
+            Theme.RegisterMenus(menuStrip1, this);
             Theme.AttachClassic(this, StyleClassicExtras);   // 1.10.0: Gacha Savior colours only (keeps font & layout)
         }
 
@@ -175,7 +179,7 @@ namespace InventoryKamera
         // Say it in the labels, and show what the current number will do next to each box.
         private System.Windows.Forms.Label charactersHint, artifactPagesHint;
 
-        internal ToolStripMenuItem Presets;
+        internal ToolStripMenuItem Presets, StopItem;
 
         // 1.8.0 (mockup "obtain-dates", A): under "Characters to scan", left of the Mannequin name.
         internal CheckBox ObtainDates;

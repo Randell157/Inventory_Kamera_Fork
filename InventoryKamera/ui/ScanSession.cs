@@ -35,11 +35,15 @@ namespace InventoryKamera
 		private static Thread scannerThread;
 		private static volatile bool running;
 		// 1.9.0 (see EnterStops): scanEnding is set when the scan has sent its last input and starts saving, or is
-		// reporting an error; stopRequested when Enter has asked for the stop. Both are cleared in Start.
+		// reporting an error; stopRequested when Enter (or 1.10.2: the watcher) has asked for the stop. Both are cleared in Start.
 		private static volatile bool scanEnding;
 		private static volatile bool stopRequested;
 		// Held only for the decision: Enter's (stop or not) and the scan's switch to saving. Never while waiting.
 		private static readonly object enterLock = new object();
+		// 1.10.2: what the user did that stopped the scan; None is the Enter key. Set with stopRequested.
+		private static volatile UserInput stoppedBy;
+		// 1.10.2: watches for the user's own input while the scan reads the game; null when it isn't watching.
+		private static InputWatcher watcher;
 
 		// The last scan's data (empty until a scan has run). The "Open Genshin Optimizer" button exports it.
 		internal static InventoryKamera Data { get; private set; } = new InventoryKamera();
@@ -100,6 +104,7 @@ namespace InventoryKamera
 			ForegroundGuard.LastStop = null;
 			scanEnding = false;
 			stopRequested = false;
+			stoppedBy = UserInput.None;
 
 			HotkeyManager.Current.AddOrReplace("Stop", Keys.Enter, Hotkey_Pressed);
 			Logger.Info("Hotkey registered");
@@ -122,14 +127,23 @@ namespace InventoryKamera
 				$"\tMin Artifact Rarity:\t {settings.MinimumArtifactRarity}\n" +
 				$"\tMin Artifact Level:\t\t {settings.MinimumArtifactLevel}\n" +
 				$"\tEquip Artifacts:\t\t {settings.EquipArtifacts}\n" +
-				$"\tScan speed:\t\t\t\t {ScanSpeeds.LogText(settings.ScanSpeed)}";
+				$"\tScan speed:\t\t\t\t {ScanSpeeds.LogText(settings.ScanSpeed)}\n" +
+				$"\tStop on input:\t\t\t {Properties.Settings.Default.StopOnInput}";
 
 			Logger.Info("Scan settings: {0}", options);
+
+			bool watch = Properties.Settings.Default.StopOnInput;
+			uint started = unchecked((uint)Environment.TickCount);   // the click, which the watcher's short waits count from
 
 			scannerThread = new Thread(() =>
 			{
 				try
 				{
+					// 1.10.2: from in here, so a stop always finds a running scan with its cleanup (finally) in place.
+					// In a finally of its own: an abort waits for that, so the watcher can't be started and then lost.
+					try { }
+					finally { if (watch) watcher = InputWatcher.Start(started, UserTouched); }
+
 					// Get Screen Location and Size
 					Navigation.Initialize();
 
@@ -167,6 +181,7 @@ namespace InventoryKamera
 					}
 					// Enter got in first: its stop is on the way, so wait for it here rather than start writing files.
 					if (!saving) Thread.Sleep(Timeout.Infinite);
+					StopWatching();
 					Logger.Info("Scan input done; saving (Enter no longer stops the scan)");
 
 					// Covert to GOOD
@@ -229,8 +244,10 @@ namespace InventoryKamera
 					{
 						// The Enter key. 1.9.0: also a popup, like the stop above (easy to miss on the status line alone).
 						// Enter is ignored once saving starts (scanEnding), so nothing has been written here.
-						UserInterface.SetProgramStatus(EnterStoppedStatus, ok: false);
-						window.ScanEnded("Scan stopped", EnterStoppedMessage, MessageBoxIcon.Information);
+						// 1.10.2: or another key or the mouse, which says so.
+						var by = stoppedBy;
+						UserInterface.SetProgramStatus(StopText.Status(by), ok: false);
+						window.ScanEnded("Scan stopped", StopText.Message(by), MessageBoxIcon.Information);
 					}
 					else
 					{
@@ -261,6 +278,7 @@ namespace InventoryKamera
 				finally
 				{
 					scanEnding = true;
+					StopWatching();
 					Navigation.Reset();
 					ScanSettings.Release();
 					// Need to invoke method from the UI's handle, not the worker thread
@@ -276,11 +294,13 @@ namespace InventoryKamera
 			scannerThread.Start();
 		}
 
+		private static void StopWatching() => Interlocked.Exchange(ref watcher, null)?.Dispose();
+
 		// 1.9.0: what a scan stopped with the Enter key says (status line and popup).
 		internal const string EnterStoppedStatus = "Scan stopped";
 		internal const string EnterStoppedMessage = "You stopped the scan with Enter. Nothing was saved.";
 
-		// Whether Enter still stops the scan. Not after the foreground check stopped it (it's reporting why); not once
+		// Whether Enter (or 1.10.2: other input) still stops the scan. Not after the foreground check stopped it (it's reporting why); not once
 		// the scan is saving or reporting an error (nothing left to stop, and an abort could cut a file off halfway);
 		// and only once (a double-tap or held key mustn't abort a scan that's already stopping).
 		internal static bool EnterStops(bool guardStopped, bool scanEnding, bool stopRequested) => !guardStopped && !scanEnding && !stopRequested;
@@ -289,6 +309,20 @@ namespace InventoryKamera
 		{
 			Logger.Info("Hotkey pressed");
 			e.Handled = true;
+			Stop(UserInput.None);
+		}
+
+		// 1.10.2: the user pressed another key or used the mouse. Called once at most per scan, on a thread-pool thread.
+		private static void UserTouched(UserInput input)
+		{
+			Logger.Info("Input from the user: {0}", input);
+			try { Stop(input); }
+			catch (InvalidOperationException ex) { Logger.Warn(ex, "Couldn't show the stop: the window is closing"); }   // unhandled here, it would crash the app
+		}
+
+		// Stops the scan for Enter (None) or other input, by the same rules.
+		private static void Stop(UserInput by)
+		{
 			// Check if scanner is running
 			var thread = scannerThread;
 			if (thread != null && thread.IsAlive)
@@ -298,9 +332,10 @@ namespace InventoryKamera
 				{
 					if (!EnterStops(ForegroundGuard.LastStop != null, scanEnding, stopRequested))
 					{
-						Logger.Info("Enter ignored: the scan is already stopping, saving or reporting an error");
+						Logger.Info("{0} ignored: the scan is already stopping, saving or reporting an error", by == UserInput.None ? "Enter" : "Input");
 						return;
 					}
+					stoppedBy = by;
 					stopRequested = true;
 				}
 
@@ -309,7 +344,7 @@ namespace InventoryKamera
 				ThreadPool.QueueUserWorkItem(_ => thread.Abort());
 
 				// The guard may have stopped it in the same moment; then its reason stays on the status line.
-				if (ForegroundGuard.LastStop == null) UserInterface.SetProgramStatus(EnterStoppedStatus, ok: false);
+				if (ForegroundGuard.LastStop == null) UserInterface.SetProgramStatus(StopText.Status(by), ok: false);
 				// No Navigation.Reset here (1.9.0): the abort lands a moment later, and until then the scan still needs the
 				// window's size and the foreground check. The scan thread's finally resets it.
 			}

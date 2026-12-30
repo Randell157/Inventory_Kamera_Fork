@@ -30,6 +30,8 @@ namespace InventoryKamera
 		internal readonly CheckBox ObtainDates = new ZoomCheckBox(), Currency = new ZoomCheckBox();
 		private FlowLayoutPanel whatFlow;
 		internal PresetPicker Presets { get; private set; }
+		internal ToolStripMenuItem StopItem { get; private set; }
+		internal Label StopHint { get; private set; }
 		private readonly ToolTip tips = new ToolTip();
 		private bool listening;
 
@@ -80,7 +82,9 @@ namespace InventoryKamera
 			StyleScanButton();
 			scan.Click += Scan_Click;
 			Controls.Add(scan);
-			Controls.Add(new ThemedLabel { Text = "Press Enter in the game to stop a scan", ForeColor = SystemColors.GrayText, TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(Edge, 426, Inner, 18) });
+			StopHint = new ThemedLabel { ForeColor = SystemColors.GrayText, TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(Edge, 426, Inner, 18) };
+			StopSwitch.ShowHint(StopHint, this, StopText.HintOn, StopText.HintOff);
+			Controls.Add(StopHint);
 
 			Status.SetBounds(Edge, 446, Inner, 20);
 			Status.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
@@ -122,6 +126,7 @@ namespace InventoryKamera
 
 			ShowScan();
 			Theme.Register(tips, this);
+			Theme.RegisterMenus(menu, this);
 			Theme.Attach(this, () => { StyleScanButton(); Presets?.ApplyTheme(); });   // 1.8.0 / 1.10.0: dark mode and Gacha Savior themes
 		}
 
@@ -134,6 +139,8 @@ namespace InventoryKamera
 			update.Click += (s, e) => UpdatesForm.ShowFor(this);
 			options.DropDownItems.Add(update);
 			options.DropDownItems.Add("Open Export Folder", null, (s, e) => ScanWindows.OpenFolder(OutputPath.Text));
+			options.DropDownItems.Add(new ToolStripSeparator());
+			StopItem = StopSwitch.AddTo(options, this);
 			options.DropDownOpening += (s, e) => update.Enabled = !ScanSession.IsRunning;
 			menu.Items.AddRange(new ToolStripItem[] { file, LookMenu.Build(Look.Simple, this), options, HelpMenu.Build() });
 			UpdateMark.Attach(this, menu, update);

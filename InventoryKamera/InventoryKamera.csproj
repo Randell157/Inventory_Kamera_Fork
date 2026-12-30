@@ -102,6 +102,7 @@
     <Compile Include="data\OCRImageCollection.cs" />
     <Compile Include="data\Inventory.cs" />
     <Compile Include="game\ForegroundGuard.cs" />
+    <Compile Include="game\InputWatcher.cs" />
     <Compile Include="game\Navigation.cs" />
     <Compile Include="game\ScanSpeeds.cs" />
     <Compile Include="game\CustomNames.cs" />
@@ -119,6 +120,7 @@
     <Compile Include="ui\CurrencyText.cs" />
     <Compile Include="ui\ObtainDatesText.cs" />
     <Compile Include="ui\TipText.cs" />
+    <Compile Include="ui\StopOnInput.cs" />
     <Compile Include="ui\Theme.cs" />
     <Compile Include="ui\ThemeFonts.cs" />
     <Compile Include="ui\ThemedControls.cs" />

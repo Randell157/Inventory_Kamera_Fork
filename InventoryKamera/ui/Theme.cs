@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -1021,6 +1022,19 @@ namespace InventoryKamera
 			owner.HandleCreated += (s, e) => Follow();
 			Follow();
 		}
+
+		// 1.10.2 (mockup "stop-on-input", 1A / 5A): the menus' own tooltips follow the window's theme like its other ones.
+		// Windows Forms gives the menu bar and each drop-down a ToolTip of its own, which isn't public; without it that
+		// menu's tips stay as Windows draws them. Called once the window's menus are built.
+		internal static void RegisterMenus(ToolStrip strip, Form owner)
+		{
+			if (MenuTip(strip) is ToolTip tip) Register(tip, owner);
+			foreach (var item in strip.Items.OfType<ToolStripDropDownItem>())
+				if (item.HasDropDownItems) RegisterMenus(item.DropDown, owner);
+		}
+
+		internal static ToolTip MenuTip(ToolStrip strip) =>
+			typeof(ToolStrip).GetProperty("ToolTip", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(strip) as ToolTip;
 
 		// Win32 theme name for a control's Windows-drawn parts (scrollbars, spin arrows, text/combo borders).
 		// NumericUpDown's child controls (UpDownButtons, UpDownEdit) create their handles after the parent's

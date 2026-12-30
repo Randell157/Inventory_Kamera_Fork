@@ -674,6 +674,7 @@ namespace InventoryKamera
 		public static bool SetCursor(int X, int Y)
         {
 			if (!Guard.Allow("move the cursor")) return false;
+			InputWatcher.BeforeOwnMove();
 			return SetCursorPos(GetPosition().Left + X, GetPosition().Top + Y);
 		}
 
