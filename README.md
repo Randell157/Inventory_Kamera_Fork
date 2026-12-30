@@ -268,6 +268,7 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - While this is on, the line by the Scan button reminds you to keep your hands off the keyboard and mouse.
 - The pop-ups in the menus now match the theme. Before, they were always white in Simple and Advanced. In Classic, they now follow the two Gacha Savior themes, and look the same as before in Light and Dark.
 - In Classic, `View` → `Theme` → `Dark` is now greyed out as `Dark (Simple and Advanced only)`, since Classic stays light under Dark. When Dark is saved from Simple or Advanced, Classic shows `Light` ticked instead, and your saved Dark theme comes back when you switch back. `Match Windows` still works.
+- Character obtain dates now accept a slash misread as `{` (such as `1/2{2024`), and the scan-complete window now shows an **Obtain dates** section listing any character whose date couldn't be read.
 
 ### Look and feel
 - Pointing at one of the four built-in scan presets (`Standard scan`, `Full complete scan`, `Genshin Optimizer`, `Nothing`) in the open `Preset` list or Classic's `Preset` menu now shows a short description of what it is for, above the list of sections it scans (`Nothing` shows just the description). In Classic, the menu's pop-ups now stay up for 20 seconds instead of 5, long enough to read them. (1.10.1)

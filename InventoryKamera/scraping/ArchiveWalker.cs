@@ -59,6 +59,8 @@ namespace InventoryKamera
 			// GOOD key ("Vesna"; "Traveler" for every Traveler) → the date they joined.
 			internal readonly Dictionary<string, DateTime> Dates = new Dictionary<string, DateTime>(StringComparer.Ordinal);
 			internal readonly List<string> Unmatched = new List<string>();
+			// 1.10.2: owned characters whose card was named, but whose date couldn't be read.
+			internal readonly List<string> UnreadableNames = new List<string>();
 			internal bool Opened;
 			internal int Clicked, Grey, NotObtained, Unreadable, Mannequins, NoResponse, RowsSkipped, Passes;
 			internal bool ReachedEnd;
@@ -130,8 +132,8 @@ namespace InventoryKamera
 			return result;
 		}
 
-		/// <summary>Puts each scanned character's date on it for the export, and logs any left without one.</summary>
-		internal static void AddDates(IEnumerable<Character> characters, IDictionary<string, DateTime> dates)
+		/// <summary>Puts each scanned character's date on it for the export, logs any left without one, and returns their names.</summary>
+		internal static List<string> AddDates(IEnumerable<Character> characters, IDictionary<string, DateTime> dates)
 		{
 			var missing = new List<string>();
 			foreach (var character in characters ?? Enumerable.Empty<Character>())
@@ -146,7 +148,32 @@ namespace InventoryKamera
 				}
 			}
 			// No dates at all: the walk already said why (archive not opened); don't list every character too.
-			if (missing.Count > 0 && dates.Count > 0) Logger.Warn("Obtain dates: no date for {0} scanned characters: {1}", missing.Count, string.Join(", ", missing));
+			if (missing.Count > 0 && dates.Count > 0)
+			{
+				Logger.Warn("Obtain dates: no date for {0} scanned characters: {1}", missing.Count, string.Join(", ", missing));
+				return missing;
+			}
+			return new List<string>();
+		}
+
+		/// <summary>1.10.2: characters whose archive date was unreadable when other dates were read.</summary>
+		internal static List<string> UnreadableMissing(Result walk)
+		{
+			if (walk == null || walk.Dates.Count == 0) return new List<string>();
+			var missing = walk.UnreadableNames.Where(name => !walk.Dates.ContainsKey(name)).ToList();
+			// Traveler has no archive card and borrows Amber's date (ApplyTraveler), so missing Amber misses Traveler too.
+			if (missing.Contains("Amber", StringComparer.Ordinal) && !walk.Dates.ContainsKey("Traveler") && !missing.Contains("Traveler", StringComparer.Ordinal))
+				missing.Add("Traveler");
+			return missing;
+		}
+
+		/// <summary>1.10.2: combines missing dates on scanned characters with any unreadable archive cards (e.g. partial character scan or dates-only).</summary>
+		internal static List<string> MissingDates(bool scanCharacters, IEnumerable<Character> characters, Result walk)
+		{
+			var unreadable = UnreadableMissing(walk);
+			if (!scanCharacters) return unreadable;
+			var scannedMissing = AddDates(characters, walk?.Dates ?? new Dictionary<string, DateTime>());
+			return scannedMissing.Union(unreadable, StringComparer.Ordinal).ToList();
 		}
 
 		/// <summary>The Traveler has no archive card; they joined when Amber did, the first character everyone gets.</summary>
@@ -661,6 +688,8 @@ namespace InventoryKamera
 					break;
 				default:
 					result.Unreadable++;
+					if (!result.UnreadableNames.Contains(name, StringComparer.Ordinal))
+						result.UnreadableNames.Add(name);
 					break;
 			}
 			return name;

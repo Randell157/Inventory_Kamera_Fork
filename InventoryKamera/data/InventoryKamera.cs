@@ -21,6 +21,8 @@ namespace InventoryKamera
 		public List<Character> Characters;
 		// 1.8.0: when each character joined the party (GOOD key → date), read from the Character Archive.
 		internal Dictionary<string, DateTime> ObtainDates = new Dictionary<string, DateTime>();
+		// 1.10.2: characters whose obtain date wasn't read (shown in ScanCompleteWindow).
+		internal List<string> MissingObtainDates = new List<string>();
 		internal Currency Currency;   // 1.9.0: null unless the currency pass ran
 
 		[JsonProperty]
@@ -273,10 +275,11 @@ namespace InventoryKamera
 				UserInterface.SetProgramStatus("Reading obtain dates…");
 				try
 				{
-					ObtainDates = ArchiveWalker.Walk(ArchiveWalker.Live(), DateTime.Today).Dates;
+					var walk = ArchiveWalker.Walk(ArchiveWalker.Live(), DateTime.Today);
+					ObtainDates = walk.Dates;
 					// Shown in the popup's error count: with Characters off this is the whole scan.
 					if (ObtainDates.Count == 0) UserInterface.AddError("No obtain dates were read: the Character Archive didn't open or showed no dates. See the log.");
-					if (ScanSettings.Current.ScanCharacters) ArchiveWalker.AddDates(Characters, ObtainDates);
+					MissingObtainDates = ArchiveWalker.MissingDates(ScanSettings.Current.ScanCharacters, Characters, walk);
 				}
 				catch (ThreadAbortException) { }
 				catch (Exception ex)

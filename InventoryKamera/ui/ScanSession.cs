@@ -225,6 +225,7 @@ namespace InventoryKamera
 						Exported = good.ExportedLine(datesFile != null, Data.ObtainDates.Count, currencyFile != null, Data.Currency, pullsInLine: false),
 						Errors = UserInterface.ErrorCount,
 						Currency = currencyFile != null ? Data.Currency : null,
+						MissingObtainDates = Data.MissingObtainDates,
 						// 1.9.0: compared with the newest earlier export and currency file in the same folder.
 						Since = SinceLastScan.For(outputFile, writeGood ? good : null, SinceLastScan.Whole.Of(settings), currencyFile, Data.Currency),
 						// The headings' "this year" in the file names' own calendar (they're written in the current culture's).

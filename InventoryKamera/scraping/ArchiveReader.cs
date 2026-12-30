@@ -54,9 +54,9 @@ namespace InventoryKamera
 				return GenshinProcesor.AnalyzeText(text).Trim();
 		}
 
-		// Slashes can be misread as l, I, | or \. No digit may touch the date, so a stray digit
-		// ("1/5/20251", "112/1/2026") makes it unreadable rather than a different date.
-		private static readonly Regex JoinedDate = new Regex(@"(?<!\d)(\d{1,2})\s*[/lI|\\]\s*(\d{1,2})\s*[/lI|\\]\s*(\d{4})(?!\d)");
+		// Slashes can be misread as l, I, |, \ or { (live scan 29 Dec 2026: "Joined party on 2/21{2021").
+		// No digit may touch the date, so a stray digit ("1/5/20251", "112/1/2026") makes it unreadable rather than a different date.
+		private static readonly Regex JoinedDate = new Regex(@"(?<!\d)(\d{1,2})\s*[/lI|\\{]\s*(\d{1,2})\s*[/lI|\\{]\s*(\d{4})(?!\d)");
 
 		// "Joined party on 9/29/2026" → 2026-09-29. False for anything that isn't a real date in range.
 		internal static bool TryParseJoined(string text, DateTime today, out DateTime date) =>

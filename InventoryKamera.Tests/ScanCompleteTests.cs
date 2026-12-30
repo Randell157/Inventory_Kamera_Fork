@@ -193,6 +193,94 @@ namespace InventoryKamera.Tests
 		}
 
 		[TestMethod]
+		public void MissingObtainDatesFormattingAndWindow()
+		{
+			Assert.IsNull(ScanReport.MissingDatesText(null));
+			Assert.IsNull(ScanReport.MissingDatesText(new string[0]));
+			Assert.AreEqual("No date read for: Beidou", ScanReport.MissingDatesText(new[] { "Beidou" }));
+			Assert.AreEqual("No date read for: Beidou, Diluc, Jean", ScanReport.MissingDatesText(new[] { "Beidou", "Diluc", "Jean" }));
+			Assert.AreEqual("No date read for 4 characters: Beidou, Diluc, Jean, and 1 more (see the log).",
+				ScanReport.MissingDatesText(new[] { "Beidou", "Diluc", "Jean", "Kaeya" }));
+			Assert.AreEqual("No date read for 5 characters: Beidou, Diluc, Jean, and 2 more (see the log).",
+				ScanReport.MissingDatesText(new[] { "Beidou", "Diluc", "Jean", "Kaeya", "Lisa" }));
+
+			// ArchiveWalker.AddDates returns missing names when some dates were read, and empty when none were read.
+			var chars = new[] { new Character { NameGOOD = "Amber" }, new Character { NameGOOD = "Beidou" } };
+			var dates = new Dictionary<string, DateTime>(StringComparer.Ordinal) { ["Amber"] = new DateTime(2020, 9, 28) };
+			CollectionAssert.AreEqual(new[] { "Beidou" }, ArchiveWalker.AddDates(chars, dates));
+			CollectionAssert.AreEqual(new string[0], ArchiveWalker.AddDates(chars, new Dictionary<string, DateTime>()));
+
+			// Partial character scan + obtain dates: unreadable dates for characters outside the scanned subset still show.
+			var partialWalk = new ArchiveWalker.Result();
+			partialWalk.Dates["Amber"] = new DateTime(2020, 9, 28);
+			partialWalk.UnreadableNames.Add("Beidou");
+			CollectionAssert.AreEqual(new[] { "Beidou" },
+				ArchiveWalker.MissingDates(scanCharacters: true, new[] { new Character { NameGOOD = "Amber" } }, partialWalk));
+
+			// Dates-only scan: unreadable names show, and missing Amber includes Traveler too; empty walk returns none.
+			var datesOnlyWalk = new ArchiveWalker.Result();
+			datesOnlyWalk.Dates["Jean"] = new DateTime(2021, 1, 10);
+			datesOnlyWalk.UnreadableNames.Add("Amber");
+			datesOnlyWalk.UnreadableNames.Add("Beidou");
+			CollectionAssert.AreEqual(new[] { "Amber", "Beidou", "Traveler" },
+				ArchiveWalker.MissingDates(scanCharacters: false, null, datesOnlyWalk));
+			var emptyWalk = new ArchiveWalker.Result();
+			emptyWalk.UnreadableNames.Add("Beidou");
+			CollectionAssert.AreEqual(new string[0], ArchiveWalker.UnreadableMissing(emptyWalk));
+
+			// Window layout & themes: isolated settings so the test never depends on real settings.json.
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			try
+			{
+				AppStartup.PrepareSettings();
+				Properties.Settings.Default.Look = (int)Look.Simple;
+				Theme.Set(ThemeChoice.Light);
+
+				var clean = Report(currency: false, errors: 0, since: false);
+				using (var w = new ScanCompleteWindow(clean))
+				{
+					SimpleLookTests.Bind(w);
+					Assert.IsFalse(w.Controls.Cast<Control>().Any(c => c.Text == "Obtain dates"), "omitted when no dates missed");
+				}
+
+				var missed = Report(currency: true, errors: 0, since: true);
+				missed.MissingObtainDates = new List<string> { "Beidou", "Diluc", "Jean", "Kaeya", "Lisa" };
+				foreach (var pair in new[]
+				{
+					(ThemeChoice.Light, UserInterface.PreparingColor),
+					(ThemeChoice.Dark, Theme.Palettes.WinDark.Amber),
+					(ThemeChoice.GachaSaviorDark, Theme.Palettes.GachaSaviorDark.Amber),
+				})
+				{
+					Theme.Set(pair.Item1);
+					using (var w = new ScanCompleteWindow(missed))
+					{
+						SimpleLookTests.Bind(w);
+						var heading = w.Controls.Cast<Control>().Single(c => c.Text == "Obtain dates");
+						var line = w.Controls.Cast<Control>().Single(c => c.Text.StartsWith("No date read for 5 characters:"));
+						var errors = w.Controls.Cast<Control>().Single(c => c.Text == "Errors");
+						Assert.AreEqual(pair.Item2, line.ForeColor, $"{pair.Item1}: warning uses theme amber");
+						Assert.IsTrue(heading.Bottom <= line.Top, $"{pair.Item1}: warning sits under Obtain dates heading");
+						Assert.IsTrue(line.Bottom <= errors.Top, $"{pair.Item1}: Obtain dates section sits above Errors");
+						foreach (int zoom in new[] { 100, 175, 300 })
+						{
+							Zoom.Apply(w, zoom);
+							Assert.IsTrue(line.Right <= w.ClientSize.Width - 8, $"{pair.Item1} {zoom}%: warning fits inside width");
+							Assert.IsTrue(line.GetPreferredSize(new Size(line.Width, 0)).Height <= line.Height, $"{pair.Item1} {zoom}%: warning not cut off vertically");
+							Assert.IsTrue(line.Bottom <= errors.Top, $"{pair.Item1} {zoom}%: warning stays above Errors");
+						}
+					}
+				}
+			}
+			finally
+			{
+				Theme.Set(ThemeChoice.Light);
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+			}
+		}
+
+		[TestMethod]
 		public void OpenFolderSelectsTheNewFilesThatExist()
 		{
 			string dir = Path.Combine(Path.GetTempPath(), "ik-select-" + Guid.NewGuid().ToString("N"));
