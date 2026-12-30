@@ -181,6 +181,7 @@ namespace InventoryKamera
 			{
 				GenshinProcesor.ReloadData();
 				window.LookupTablesReloaded();
+				HelpWindow.Current?.ShowData();
 				string version = Database.LocalVersion.ToString(2);
 				Logger.Info("Downloaded the lookup tables for game version {0}", version);
 				UserInterface.SetProgramStatus("");
@@ -220,6 +221,7 @@ namespace InventoryKamera
 			Database = new DatabaseManager();   // picks up the new version.txt
 			GenshinProcesor.ReloadData();
 			(LookContext.Current?.Window as ILookWindow)?.LookupTablesReloaded();
+			HelpWindow.Current?.ShowData();
 			string version = Database.LocalVersion.ToString(2);
 			bool upToDate = AlreadyUpToDate(status, before, Database.LocalVersion);
 			Logger.Info("Game data {0}: {1}", upToDate ? "already up to date" : "updated", version);

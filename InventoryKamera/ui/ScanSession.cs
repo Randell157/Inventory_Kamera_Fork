@@ -58,6 +58,17 @@ namespace InventoryKamera
 			}
 		}
 
+		// The scan is going ahead: nothing is left over from the last one, and the Help window doesn't cover the game (1.10.2).
+		internal static void MarkStarted()
+		{
+			running = true;
+			ForegroundGuard.LastStop = null;
+			scanEnding = false;
+			stopRequested = false;
+			stoppedBy = UserInput.None;
+			HelpWindow.CloseOpen();
+		}
+
 		// Called on the window's thread (the Scan button).
 		internal static void Start(string outputPath, IScanWindow window)
 		{
@@ -100,11 +111,7 @@ namespace InventoryKamera
 				Logger.Debug("Already running");
 				return;
 			}
-			running = true;
-			ForegroundGuard.LastStop = null;
-			scanEnding = false;
-			stopRequested = false;
-			stoppedBy = UserInput.None;
+			MarkStarted();
 
 			HotkeyManager.Current.AddOrReplace("Stop", Keys.Enter, Hotkey_Pressed);
 			Logger.Info("Hotkey registered");

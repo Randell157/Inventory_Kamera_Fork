@@ -86,7 +86,7 @@ Inventory Kamera has three looks; switch between them from the `View` menu (your
 
 `View` → `Theme` switches Simple and Advanced between Light, Dark, Match Windows (follows the Windows app mode), Gacha Savior light and Gacha Savior dark. New installs start on Match Windows. Classic keeps its own font and layout, stays light under Light, Dark and Match Windows, and takes the colours of Gacha Savior light and dark.
 
-In Simple and Advanced, the `Help` menu opens this fork's pages in your browser: `GitHub page`, `Latest releases` and `Report a problem (Issue page)`. Classic has the same links on its window (`Github Mainpage`, `Latest Releases`, `Issue Page`).
+The `Help` menu is in all three looks. `Quick Start Guide` shows the five steps of a first scan, and `About / Credits` shows your app and game data versions, who made the app, and its license. Both open in one window that stays beside the app until you close it (`Esc` works too) or start a scan. Below those two menu items, `GitHub page`, `Latest releases` and `Report a problem (Issue page)` open this fork's pages in your browser. Classic also keeps those three links on its window (`Github Mainpage`, `Latest Releases`, `Issue Page`).
 
 Next to the Scan button, every look shows which Genshin version its game data is for ("Game data: Genshin 7.3"). When the daily update check finds newer game data, a "7.4 available" link opens the Updates window; if the game data is missing, "Get it" downloads it. While the status line needs the room (during a scan, for example), the line steps aside.
 
@@ -241,7 +241,7 @@ Consider using [a JSON text validator](https://jsonlint.com/) after following th
 
 ### Creating a new issue
 
-Open issues for this fork at [github.com/Randell157/Inventory_Kamera_Fork/issues](https://github.com/Randell157/Inventory_Kamera_Fork/issues) (in the app: `Help` → `Report a problem` in Simple and Advanced, `Issue Page` in Classic). We would **love to have Screenshots (especially video recordings!) and Error Logs as evidence**. These can be very helpful for debugging your problem. Add it to the issue via drag-and-drop or by attaching the file to the template. Inventory Kamera may place screenshots in the `logging` folder (divided into categories) when it thinks it encountered an issue. Attaching a zipped copy of your `logging` folder is the best way to submit logs. You may tick `Log all screenshots` (in Advanced and Classic) to save screenshots in most areas, which helps when reporting a problem.
+Open issues for this fork at [github.com/Randell157/Inventory_Kamera_Fork/issues](https://github.com/Randell157/Inventory_Kamera_Fork/issues) (in the app: `Help` → `Report a problem (Issue page)`). We would **love to have Screenshots (especially video recordings!) and Error Logs as evidence**. These can be very helpful for debugging your problem. Add it to the issue via drag-and-drop or by attaching the file to the template. Inventory Kamera may place screenshots in the `logging` folder (divided into categories) when it thinks it encountered an issue. Attaching a zipped copy of your `logging` folder is the best way to submit logs. You may tick `Log all screenshots` (in Advanced and Classic) to save screenshots in most areas, which helps when reporting a problem.
 
 ## Frequently Asked Questions (FAQ)
 
@@ -269,6 +269,7 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - The pop-ups in the menus now match the theme. Before, they were always white in Simple and Advanced. In Classic, they now follow the two Gacha Savior themes, and look the same as before in Light and Dark.
 - In Classic, `View` → `Theme` → `Dark` is now greyed out as `Dark (Simple and Advanced only)`, since Classic stays light under Dark. When Dark is saved from Simple or Advanced, Classic shows `Light` ticked instead, and your saved Dark theme comes back when you switch back. `Match Windows` still works.
 - Character obtain dates now accept a slash misread as `{` (such as `1/2{2024`), and the scan-complete window now shows an **Obtain dates** section listing any character whose date couldn't be read.
+- **Quick Start Guide and About / Credits** are new at the top of the `Help` menu, and Classic now has a `Help` menu too. The guide walks you through your first scan in five steps. About shows your app and game data versions, who made the app, and its license. They share one window that stays beside the app and closes when a scan starts.
 
 ### Look and feel
 - Pointing at one of the four built-in scan presets (`Standard scan`, `Full complete scan`, `Genshin Optimizer`, `Nothing`) in the open `Preset` list or Classic's `Preset` menu now shows a short description of what it is for, above the list of sections it scans (`Nothing` shows just the description). In Classic, the menu's pop-ups now stay up for 20 seconds instead of 5, long enough to read them. (1.10.1)

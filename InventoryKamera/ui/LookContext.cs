@@ -115,6 +115,7 @@ namespace InventoryKamera
 				old.Hide();
 				(old as ILookWindow)?.BecameHidden();
 			}
+			HelpWindow.Follow(next);
 
 			int zoom = ShownZoom;
 			Logger.Info("{0} the {1} look at {2}{3} in {4} ms", built ? "Opened" : "Showed", look, Zoom.MenuText(zoom),
@@ -160,6 +161,7 @@ namespace InventoryKamera
 				(shown as ILookWindow)?.BecameShown();   // Classic re-fits its status line; in the same repaint (1.9.0)
 				shown.Location = Placement.KeepTopLeft(topLeft, shown.Size, area);   // moved before it's drawn at the new size
 			});
+			HelpWindow.Follow(shown);
 			Logger.Info("Zoom chosen: {0}; the {1} look is now at {2} ({3} ms)", Zoom.MenuText(percent), Shown, Zoom.MenuText(ShownZoom), watch.ElapsedMilliseconds);
 		}
 

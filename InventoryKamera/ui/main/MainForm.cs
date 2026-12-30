@@ -68,6 +68,7 @@ namespace InventoryKamera
             // 1.10.0 (mockup "presets", 3B): after Options, titled with the picked preset ("Preset: Standard scan ▾").
             Presets = PresetMenu.ClassicItem(this);
             menuStrip1.Items.Insert(menuStrip1.Items.IndexOf(keysToolStripMenuItem) + 1, Presets);
+            menuStrip1.Items.Insert(menuStrip1.Items.IndexOf(Presets) + 1, HelpMenu.Build(this));   // 1.10.2 (mockup "help-window")
             menuStrip1.ShowItemToolTips = true;   // a long preset name is cut in the bar; its tooltip has it whole
             DatabaseUpdateMenuItem.Text = "Updates…";
             UpdateMark.Attach(this, menuStrip1, DatabaseUpdateMenuItem);

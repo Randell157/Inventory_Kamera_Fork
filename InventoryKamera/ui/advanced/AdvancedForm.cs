@@ -105,7 +105,7 @@ namespace InventoryKamera
 			options.DropDownItems.Add(new ToolStripSeparator());
 			StopItem = StopSwitch.AddTo(options, this);
 			options.DropDownOpening += (s, e) => update.Enabled = !ScanSession.IsRunning;
-			menu.Items.AddRange(new ToolStripItem[] { file, LookMenu.Build(Look.Advanced, this), options, HelpMenu.Build() });
+			menu.Items.AddRange(new ToolStripItem[] { file, LookMenu.Build(Look.Advanced, this), options, HelpMenu.Build(this) });
 			UpdateMark.Attach(this, menu, update);
 			MainMenuStrip = menu;
 			Controls.Add(menu);
