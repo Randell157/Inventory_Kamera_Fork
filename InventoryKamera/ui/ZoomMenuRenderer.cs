@@ -110,13 +110,21 @@ namespace InventoryKamera
 			{
 				var sw = choice == ThemeChoice.GachaSaviorLight ? Theme.Palettes.GachaSaviorLight : Theme.Palettes.GachaSaviorDark;
 				int s = Math.Max(10, (int)Math.Round(e.TextFont != null ? e.TextFont.Height * 0.62f : 10 * e.Graphics.DpiX / 96f));
-				int x = e.Item.Width - s - 8;
+				int x = SwatchLeft(e.Item.Width, e.Item.Bounds.Left, e.ToolStrip?.ClientSize.Width, s);
 				int y = (e.Item.Height - s) / 2;
 				var border = palette != null ? palette.Border : Color.FromArgb(140, 140, 140);
 				using (var b1 = new SolidBrush(sw.SwatchBack)) e.Graphics.FillRectangle(b1, x, y, s / 2, s);
 				using (var b2 = new SolidBrush(sw.SwatchAccent)) e.Graphics.FillRectangle(b2, x + s / 2, y, s - s / 2, s);
 				using (var pen = new Pen(border)) e.Graphics.DrawRectangle(pen, x, y, s - 1, s - 1);
 			}
+		}
+
+		// Keeps the swatch 8 px inside the menu's visible right edge even when an item's right padding makes
+		// its Bounds wider than a drop-down sized to a longer sibling item (e.g. Classic's Theme menu).
+		internal static int SwatchLeft(int itemWidth, int itemLeft, int? stripClientWidth, int swatchSize)
+		{
+			int right = stripClientWidth.HasValue ? Math.Min(itemWidth, stripClientWidth.Value - itemLeft) : itemWidth;
+			return right - swatchSize - 8;
 		}
 
 		protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)

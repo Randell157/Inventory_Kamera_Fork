@@ -35,10 +35,13 @@ namespace InventoryKamera
 
 			// 1.8.0: Light / Dark / Match Windows.
 			// 1.10.0: Gacha Savior light and dark added in all three looks (Classic takes their colours only).
+			// 1.10.2: Classic stays light under Dark, so Dark is greyed there with the reason in its text (greyed items show no tooltip).
 			var theme = new ToolStripMenuItem("Theme");
 			foreach (var choice in new[] { ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.MatchWindows })
 			{
-				var item = new ToolStripMenuItem(Theme.MenuText(choice)) { Tag = choice };
+				bool unavailable = current == Look.Classic && choice == ThemeChoice.Dark;
+				string label = unavailable ? Theme.MenuText(choice) + " (Simple and Advanced only)" : Theme.MenuText(choice);
+				var item = new ToolStripMenuItem(label) { Tag = choice, Enabled = !unavailable };
 				item.Click += (s, e) => Theme.Set(choice);
 				theme.DropDownItems.Add(item);
 			}
@@ -52,10 +55,12 @@ namespace InventoryKamera
 			theme.DropDownOpening += (s, e) =>
 			{
 				int padRight = (int)Math.Round(16 * Zoom.Current(window) / 100f);
+				// Classic stays light under Dark, so show Light ticked there while keeping Dark saved for Simple and Advanced.
+				var shown = current == Look.Classic && Theme.Choice == ThemeChoice.Dark ? ThemeChoice.Light : Theme.Choice;
 				foreach (var item in theme.DropDownItems.OfType<ToolStripMenuItem>())
 				{
 					var choice = (ThemeChoice)item.Tag;
-					item.Checked = choice == Theme.Choice;
+					item.Checked = choice == shown;
 					if (choice == ThemeChoice.GachaSaviorLight || choice == ThemeChoice.GachaSaviorDark)
 						item.Padding = new Padding(0, 0, padRight, 0);
 				}

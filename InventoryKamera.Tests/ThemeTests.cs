@@ -521,11 +521,52 @@ namespace InventoryKamera.Tests
 						Assert.IsNotNull(theme, $"{look}: Theme submenu present");
 						var labels = theme.DropDownItems.Cast<ToolStripItem>()
 							.Select(i => i is ToolStripSeparator ? "—" : i.Text).ToArray();
+						string expectedDark = look == Look.Classic ? "Dark (Simple and Advanced only)" : "Dark";
 						CollectionAssert.AreEqual(
-							new[] { "Light", "Dark", "Match Windows", "—", "Gacha Savior light", "Gacha Savior dark" },
+							new[] { "Light", expectedDark, "Match Windows", "—", "Gacha Savior light", "Gacha Savior dark" },
 							labels, $"{look}: Theme submenu items");
+						var items = theme.DropDownItems.OfType<ToolStripMenuItem>().ToDictionary(i => (ThemeChoice)i.Tag);
+						Assert.AreEqual(look != Look.Classic, items[ThemeChoice.Dark].Enabled, $"{look}: Dark enabled state");
+						Assert.IsTrue(items[ThemeChoice.Light].Enabled, $"{look}: Light enabled");
+						Assert.IsTrue(items[ThemeChoice.MatchWindows].Enabled, $"{look}: Match Windows enabled");
+						Assert.IsTrue(items[ThemeChoice.GachaSaviorLight].Enabled, $"{look}: Gacha Savior light enabled");
+						Assert.IsTrue(items[ThemeChoice.GachaSaviorDark].Enabled, $"{look}: Gacha Savior dark enabled");
 					}
 				}
+
+				// 1.10.2 Step 4b: a saved Dark theme shows Light ticked in Classic (not the greyed Dark item),
+				// and stays saved when returning to Simple or Advanced.
+				Theme.Set(ThemeChoice.Dark);
+				Assert.AreEqual(ThemeChoice.Dark, Theme.Choice);
+				Assert.IsTrue(Theme.IsDark);
+				using (var classic = new Form())
+				{
+					Theme.AttachClassic(classic);
+					var view = LookMenu.Build(Look.Classic, classic);
+					var theme = view.DropDownItems.OfType<ToolStripMenuItem>().First(i => i.Text == "Theme");
+					theme.ShowDropDown();
+					try
+					{
+						var lightItem = theme.DropDownItems.OfType<ToolStripMenuItem>().First(i => (ThemeChoice)i.Tag == ThemeChoice.Light);
+						var darkItem = theme.DropDownItems.OfType<ToolStripMenuItem>().First(i => (ThemeChoice)i.Tag == ThemeChoice.Dark);
+						Assert.IsTrue(lightItem.Checked, "Classic: Light is shown ticked when Dark is saved");
+						Assert.IsFalse(darkItem.Enabled, "Classic: Dark stays disabled when opened");
+						Assert.IsFalse(darkItem.Checked, "Classic: greyed Dark is not ticked");
+						Assert.AreEqual(ThemeChoice.Dark, Theme.Choice, "Classic does not overwrite saved Dark");
+						Assert.IsNull(Theme.PaletteFor(classic), "Classic stays light under Dark");
+					}
+					finally { theme.HideDropDown(); }
+				}
+				using (var simple = new Form())
+				{
+					Theme.Attach(simple);
+					Assert.AreEqual(ThemeChoice.Dark, Theme.Choice, "Dark stays saved after visiting Classic");
+					Assert.AreSame(Theme.Palettes.WinDark, Theme.PaletteFor(simple), "Simple is still dark after visiting Classic");
+				}
+
+				// Swatch placement stays inside the visible drop-down width when item padding overshoots it.
+				Assert.AreEqual(182, ZoomMenuRenderer.SwatchLeft(itemWidth: 200, itemLeft: 1, stripClientWidth: 210, swatchSize: 10));
+				Assert.AreEqual(191, ZoomMenuRenderer.SwatchLeft(itemWidth: 226, itemLeft: 1, stripClientWidth: 210, swatchSize: 10));
 			}
 			finally
 			{
