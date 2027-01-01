@@ -136,8 +136,6 @@ namespace InventoryKamera
 			private static readonly Dictionary<CheckBoxState, Look> looks = new Dictionary<CheckBoxState, Look>();
 
 			// 1.8.0 / 1.10.0: the square in any themed palette (WinDark, Gacha Savior light or dark).
-			internal static Look DarkLook(CheckBoxState state, bool hot) => LookFor(global::InventoryKamera.Theme.Palettes.WinDark, state, hot);
-
 			internal static Look LookFor(ThemePalette p, CheckBoxState state, bool hot)
 			{
 				bool disabled = state == CheckBoxState.UncheckedDisabled || state == CheckBoxState.CheckedDisabled || state == CheckBoxState.MixedDisabled;
@@ -227,8 +225,8 @@ namespace InventoryKamera
 					int border = Math.Max(1, (int)Math.Round(square.Width / 16f));
 					float radius = look.Rounded ? square.Width * 0.17f : 0;
 					var inner = RectangleF.Inflate(square, -border, -border);
-					using (var outer = Outline(square, radius))
-					using (var inside = Outline(inner, Math.Max(0, radius - border)))
+					using (var outer = ThemedGroupBox.RoundedRect(square, radius))
+					using (var inside = ThemedGroupBox.RoundedRect(inner, Math.Max(0, radius - border)))
 					using (var borderBrush = new SolidBrush(look.Border))
 					using (var fill = new SolidBrush(look.Fill))
 					{
@@ -243,19 +241,6 @@ namespace InventoryKamera
 					}
 				}
 				finally { g.SmoothingMode = smoothing; g.PixelOffsetMode = offset; }
-			}
-
-			private static GraphicsPath Outline(RectangleF r, float radius)
-			{
-				var path = new GraphicsPath();
-				if (radius <= 0) { path.AddRectangle(r); return path; }
-				float d = radius * 2;
-				path.AddArc(r.Left, r.Top, d, d, 180, 90);
-				path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-				path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-				path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-				path.CloseFigure();
-				return path;
 			}
 
 			// Tests can't always switch visual styles on (only before a process's first window); the theme

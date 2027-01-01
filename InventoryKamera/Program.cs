@@ -1,5 +1,4 @@
-﻿using InventoryKamera.ui.main;
-using NLog;
+﻿using NLog;
 using System;
 using System.Windows.Forms;
 

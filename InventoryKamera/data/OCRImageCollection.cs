@@ -34,23 +34,6 @@ namespace InventoryKamera
 			}
 		}
 
-		/// <summary>Enqueues a collection of items into this queue.</summary>
-		public virtual void EnqueueRange(IEnumerable<T> items)
-		{
-			lock (_Locker)
-			{
-				if (items == null)
-				{
-					return;
-				}
-
-				foreach (T item in items)
-				{
-					_Queue.Enqueue(item);
-				}
-			}
-		}
-
 		/// <summary></summary>
 		public T Dequeue()
 		{

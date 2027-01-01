@@ -139,11 +139,9 @@ namespace InventoryKamera
 		internal static bool ShowData(UpdateResult result, DateTime remindAfter, DateTime now) =>
 			result != null && result.DataNewer && now >= remindAfter;
 
-		// The status line: one or both.
+		// The update notice text (button tooltip and log): one or both.
 		internal static string StatusText(bool app, bool data) =>
 			app && data ? "Updates available" : app ? "App update available" : data ? "New game data available" : "";
-
-		internal const string OpenLink = "Open Updates";
 
 		// GitHub release notes are Markdown; the window shows plain text.
 		internal static string PlainNotes(string markdown)
@@ -232,7 +230,7 @@ namespace InventoryKamera
 	{
 		public Version Current => System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
 
-		// GitHub's own JSON (the Octokit version here predates the assets' "digest" field).
+		// GitHub's own JSON, including each release asset's "digest" field.
 		public async Task<ReleaseInfo> LatestReleaseAsync()
 		{
 			using (var http = new System.Net.Http.HttpClient())

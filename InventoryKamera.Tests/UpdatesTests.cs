@@ -412,8 +412,6 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("App update available", Updates.StatusText(true, false));
 			Assert.AreEqual("New game data available", Updates.StatusText(false, true));
 			Assert.AreEqual("", Updates.StatusText(false, false));
-			Assert.IsTrue(UpdateNotice.IsNoticeText("New game data available"));
-			Assert.IsFalse(UpdateNotice.IsNoticeText("Scanning"));
 
 			string nl = Environment.NewLine;
 			Assert.AreEqual("What's new" + nl + "• Simple shows what it scans" + nl + "• See the issue",
@@ -638,7 +636,7 @@ namespace InventoryKamera.Tests
 			}
 		}
 
-		// An old "Updates available" left on the status line (1.7.1 put it there) is cleared, never set again.
+		// The menu-bar update button replaced the old status-line notice, so Set never writes to Status.
 		[TestMethod]
 		public void StatusLineNoLongerCarriesTheNotice()
 		{
@@ -647,9 +645,6 @@ namespace InventoryKamera.Tests
 			{
 				UserInterface.SetProgramStatus("");
 				UpdateNotice.Set(Result());
-				Assert.AreEqual("", UserInterface.Status);
-				UserInterface.SetProgramStatus("Updates available");
-				UpdateNotice.Refresh();
 				Assert.AreEqual("", UserInterface.Status);
 			}
 			finally { UpdateNotice.Reset(); UserInterface.SetProgramStatus(""); }

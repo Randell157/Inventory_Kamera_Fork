@@ -62,6 +62,17 @@ namespace InventoryKamera.Tests
         }
 
         [TestMethod]
+        public void ToGoodNamePreservesAllCapsWordsAndStripsPunctuation()
+        {
+            Assert.AreEqual("DullBlade", DatabaseManager.ToGoodName("Dull Blade"));
+            Assert.AreEqual("GobletOfTheSojourner", DatabaseManager.ToGoodName("Goblet of the Sojourner"));
+            Assert.AreEqual("AdventurersFlower", DatabaseManager.ToGoodName("Adventurer's Flower"));
+            // Preserves all-caps acronyms (TextInfo.ToTitleCase keeps all-caps words intact).
+            Assert.AreEqual("MORA", DatabaseManager.ToGoodName("MORA"));
+            Assert.AreEqual("ATKBonus", DatabaseManager.ToGoodName("ATK Bonus"));
+        }
+
+        [TestMethod]
         [Description("AC-2: non-forced update refreshes cached Traveler and retains custom records")]
         public void AC2_NonForcedUpdateRefreshesTravelerAndPreservesCustomRecord()
         {

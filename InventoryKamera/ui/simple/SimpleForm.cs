@@ -1,7 +1,5 @@
 using System;
-using System.Diagnostics;
 using System.Drawing;
-using System.IO;
 using System.Windows.Forms;
 
 namespace InventoryKamera
@@ -11,7 +9,6 @@ namespace InventoryKamera
 	// used by the scan (ScanSession reads the settings); View → Classic shows them.
 	public sealed class SimpleForm : Form, ILookWindow, IScanWindow, IZoomed
 	{
-		private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
 		// Layout at 100 % (96 DPI): a 344 px wide client area with 12 px margins.
 		private const int Edge = 12, Inner = 320;
@@ -104,7 +101,7 @@ namespace InventoryKamera
 			Errors.SetBounds(Edge, 500, Inner, 16);
 			Errors.LinkColor = Errors.ActiveLinkColor = Errors.VisitedLinkColor = UserInterface.ErrorColor;
 			Errors.Visible = false;
-			Errors.LinkClicked += (s, e) => OpenLog();
+			Errors.LinkClicked += (s, e) => ScanWindows.OpenLog();
 			Controls.Add(Errors);
 
 			openFolder.Text = "Open export folder";
@@ -304,13 +301,7 @@ namespace InventoryKamera
 			// Classic's one-time "New: View → Simple" hint means nothing here.
 			string status = UserInterface.Status == Looks.HintText ? "" : UserInterface.Status;
 			Status.Text = string.IsNullOrEmpty(status) ? "Ready" : status;
-			// "Updates available · Open Updates": the link opens the Updates window (mockup 2A).
-			if (UpdateNotice.IsNoticeText(status))
-			{
-				Status.Text = status + " · " + Updates.OpenLink;
-				Status.LinkArea = new LinkArea(status.Length + 3, Updates.OpenLink.Length);
-			}
-			else Status.LinkArea = new LinkArea(0, 0);
+			Status.LinkArea = new LinkArea(0, 0);
 			Status.ForeColor = string.IsNullOrEmpty(status) || UserInterface.StatusColor.IsEmpty ? SystemColors.ControlText : UserInterface.StatusColor;
 
 			var settings = Properties.Settings.Default;
@@ -332,27 +323,7 @@ namespace InventoryKamera
 			Errors.Visible = errors.Length > 0;
 		}
 
-		// White on blue (5.6:1), or Gacha Savior primary CTA; greyed while a scan runs or nothing is ticked.
-		private void StyleScanButton()
-		{
-			var p = Theme.PaletteFor(this);
-			if (p != null && p.IsGachaSavior)
-			{
-				scan.BackColor = scan.Enabled ? p.Primary : p.ButtonOff;
-				scan.ForeColor = scan.Enabled ? p.PrimaryText : p.DisabledText;
-				scan.FlatAppearance.BorderSize = scan.Enabled ? 0 : 1;
-				scan.FlatAppearance.BorderColor = p.Border;
-				scan.FlatAppearance.MouseOverBackColor = p.PrimaryHover;
-				scan.FlatAppearance.MouseDownBackColor = p.PrimaryDown;
-				return;
-			}
-			scan.FlatAppearance.BorderSize = 0;
-			scan.FlatAppearance.BorderColor = Color.Empty;
-			scan.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 117, 197);
-			scan.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 84, 166);
-			scan.BackColor = scan.Enabled ? Color.FromArgb(0, 103, 192) : Color.FromArgb(220, 220, 220);
-			scan.ForeColor = scan.Enabled ? Color.White : SystemColors.GrayText;
-		}
+		private void StyleScanButton() => ScanWindows.StyleScanButton(scan, this);
 
 		private void Scan_Click(object sender, EventArgs e)
 		{
@@ -365,13 +336,6 @@ namespace InventoryKamera
 			OpenOptimizer.Enabled = false;
 			ShowScan();
 			ShowSummaries();   // Change and the presets wait until the scan ends
-		}
-
-		private void OpenLog()
-		{
-			var log = Path.Combine("logging", "InventoryKamera.log");
-			try { Process.Start(File.Exists(log) ? log : "logging"); }
-			catch (Exception ex) { Logger.Warn(ex, "Couldn't open the log"); }
 		}
 
 		// Yellow when the Traveler's name is another character's (as in Classic); empty is fine.

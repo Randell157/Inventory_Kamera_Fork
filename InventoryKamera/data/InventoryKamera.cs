@@ -1,12 +1,9 @@
 ﻿using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Security.Cryptography.X509Certificates;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -305,7 +302,6 @@ namespace InventoryKamera
 				Logger.Info("Scanning character development materials...");
 				ForegroundGuard.Section = "the character development item scan";
 				// Get Materials
-				HashSet<Material> devItems = new HashSet<Material>();
 				bool opened = OpenTabOrReport(InventoryPage.CharacterDevelopmentItems, "Character Development Items");
 				if (opened)
 				try
@@ -329,7 +325,6 @@ namespace InventoryKamera
 				Logger.Info("Scanning materials...");
 				ForegroundGuard.Section = "the material scan";
 				// Get Materials
-				HashSet<Material> materials = new HashSet<Material>();
 				bool opened = OpenTabOrReport(InventoryPage.Materials, "Materials");
 				if (opened)
 				try
@@ -397,6 +392,7 @@ namespace InventoryKamera
 			while (ImageProcessors.Count > 0)
 			{
 				ImageProcessors.RemoveAll(process => !process.IsAlive);
+				if (ImageProcessors.Count > 0) Thread.Sleep(25);
 			}
 			b_threadCancel = false;
 		}

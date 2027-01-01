@@ -24,30 +24,6 @@ namespace InventoryKamera
         Furnishings,
     }
 
-    public enum Quality
-    {
-        INVALID,
-        ONESTAR,
-        TWOSTAR,
-        THREESTAR,
-        FOURSTAR,
-        FIVESTAR
-    }
-
-    internal static class InventoryPageExtension
-    {
-        public static string ToString(this InventoryPage page)
-        {
-            switch (page)
-            {
-                case InventoryPage.CharacterDevelopmentItems:
-                    return "CharDevItems";
-                default:
-                    return page.ToString();
-            }
-        }
-    }
-
     internal class InventoryScraper
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
@@ -445,9 +421,6 @@ namespace InventoryKamera
                                 using (Graphics g = Graphics.FromImage(copy))
                                     rectangles.ForEach(r => g.DrawRectangle(new Pen(Color.Green, 2), r));
                                 SaveInventoryBitmap(copy, $"{inventoryPage}Inventory{pageNum}_{cols}x{rows} - weight {weight}.png");
-#if DEBUG
-                                //Navigation.DisplayBitmap(copy, $"weight = {weight}");
-#endif
                             }
                         }
                         else break;

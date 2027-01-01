@@ -58,9 +58,6 @@ namespace InventoryKamera
         [JsonIgnore]
         public bool Ascended { get; internal set; }
 
-        [JsonIgnore]
-        public int Experience { get; internal set; }
-
         // 1.8.0: the day the character joined the party ("2024-03-14"), read from the Character Archive when
         // "Read obtain dates" is on. Left out of the export when there's none, so the file is as before.
         [JsonProperty("obtained", NullValueHandling = NullValueHandling.Ignore)]
@@ -84,23 +81,6 @@ namespace InventoryKamera
                 ["burst"] = 0
             };
             Artifacts = new Dictionary<string, Artifact>();
-        }
-
-        public Character(string _name, string _element, int _level, bool _ascension, int _experience, int _constellation, int[] _talents) : this()
-        {
-            Element = _element;
-            Level = _level;
-            Ascended = _ascension;
-            Experience = _experience;
-            Constellation = _constellation;
-            try
-            {
-                Talents["auto"] = _talents[0];
-                Talents["skill"] = _talents[1];
-                Talents["burst"] = _talents[2];
-            }
-            catch (Exception)
-            { }
         }
 
         public bool IsValid()

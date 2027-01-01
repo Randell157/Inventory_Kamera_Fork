@@ -3,7 +3,6 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Data;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -18,7 +17,7 @@ namespace InventoryKamera
     public class DatabaseManager
     {
         private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
-        private string _listdir = @".\inventorylists\";
+        private readonly string _listdir = @".\inventorylists\";
 
         public string ListsDir
         {
@@ -27,7 +26,6 @@ namespace InventoryKamera
                 Directory.CreateDirectory(_listdir);
                 return _listdir;
             }
-            set { _listdir = value; }
         }
 
         private const string WeaponsJson = "weapons.json";
@@ -58,26 +56,6 @@ namespace InventoryKamera
 
         internal Version LocalVersion = new Version();
         internal Version RemoteVersion = new Version();
-
-        private static readonly List<string> elements = new List<string>
-        {
-            "Pyro",
-            "Hydro",
-            "Dendro",
-            "Electro",
-            "Anemo",
-            "Cryo",
-            "Geo",
-        };
-
-        private static readonly List<string> slots = new List<string>
-        {
-            "flower of life",
-            "plume of death",
-            "sands of eon",
-            "goblet of eonothem",
-            "circlet of logos",
-        };
 
         public DatabaseManager()
         {
@@ -165,12 +143,13 @@ namespace InventoryKamera
         }
 
         private Version CheckRemoteVersion()
-        { 
-            using (var response = new HttpClient().GetAsync(commitsAPIURL))
+        {
+            using (var http = new HttpClient())
+            using (var response = http.GetAsync(commitsAPIURL).Result)
             {
                 string pattern = @"(\d+\.\d+\.\d+)";
 
-                string body = response.Result.Content.ReadAsStringAsync().Result;
+                string body = response.Content.ReadAsStringAsync().Result;
                 var commits = JsonConvert.DeserializeObject<List<JObject>>(body);
                 foreach (var commit in commits)
                 {
@@ -280,10 +259,6 @@ namespace InventoryKamera
                             case UpdateStatus.Success:
                                 if (overallStatus != UpdateStatus.Fail)
                                     overallStatus = UpdateStatus.Success;
-                                break;
-                            default:
-                                if (overallStatus == UpdateStatus.Skipped)
-                                    overallStatus = UpdateStatus.Skipped;
                                 break;
                         }
                     }
@@ -461,11 +436,7 @@ namespace InventoryKamera
 
                     try
                     {
-
-                        if (name.ToLower() == "PlayerGirl".ToLower()) return; // Both travelers are listed but are essentially identical
-
-                        string PascalCase = CultureInfo.GetCultureInfo("en").TextInfo.ToTitleCase(name);
-                        string nameGOOD = Regex.Replace(PascalCase, @"[\W]", string.Empty);
+                        string nameGOOD = ToGoodName(name);
                         string nameKey = nameGOOD.ToLower();
                         int characterID = (int)character["id"];
 
@@ -480,12 +451,11 @@ namespace InventoryKamera
 
                         // Every character is rebuilt, so new Traveler elements and corrected data
                         // (like an old wrong ConstellationOrder) reach existing tables.
-                        {
-                            value.Add("GOOD", nameGOOD);
+                        value.Add("GOOD", nameGOOD);
 
-                            // Some characters have different internal names.
-                            // Ex: Jean -> Qin, Yanfei -> Feiyan, etc.
-                            name = character["iconName"].ToString().Split('_').Last(); // UI_AvatarIcon_[Qin] -> Qin
+                        // Some characters have different internal names.
+                        // Ex: Jean -> Qin, Yanfei -> Feiyan, etc.
+                        name = character["iconName"].ToString().Split('_').Last(); // UI_AvatarIcon_[Qin] -> Qin
 
                             if (name.ToLower() == "PlayerBoy".ToLower()) // Handle traveler elements separately
                             {
@@ -606,7 +576,6 @@ namespace InventoryKamera
                                 if (existed) refreshed.Add(nameKey);
                                 if (status != UpdateStatus.Fail) status = UpdateStatus.Success;
                             }
-                        }
                     }
                     catch (Exception ex)
                     {
@@ -741,8 +710,7 @@ namespace InventoryKamera
                     string setName = Mappings[artifactDisplay["nameTextMapHash"].ToString()];                  // Archaic Petra
                     try
                     {
-                        var setNamePascalCase = CultureInfo.GetCultureInfo("en").TextInfo.ToTitleCase(setName); // Archaic Petra
-                        var setNameGOOD = Regex.Replace(setNamePascalCase, @"[\W]", string.Empty);              // ArchaicPetra
+                        var setNameGOOD = ToGoodName(setName);                                                  // ArchaicPetra
                         var setNameKey = setNameGOOD.ToLower();                                                 // archaicpetra
                         var setNameNormalized = setName;
                         var setID = (int)artifactDisplay["param"];
@@ -768,8 +736,7 @@ namespace InventoryKamera
                                     {
                                         var slot = artifactIDs.First(x => x.Value != null && (int)x.Value == (int)artifact["id"]).Key;
                                         var artifactName = Mappings[artifact["nameTextMapHash"].ToString()];                                  // Goblet of the Sojourner
-                                        string artifactNamePascalCase = CultureInfo.GetCultureInfo("en").TextInfo.ToTitleCase(artifactName);  // Goblet Of The Sojourner
-                                        string artifactNameGOOD = Regex.Replace(artifactNamePascalCase, @"[\W]", string.Empty);               // GobletOfTheSojourner
+                                        string artifactNameGOOD = ToGoodName(artifactName);                                                   // GobletOfTheSojourner
                                         string artifactNormalized = artifactNameGOOD.ToLower();                                               // gobletofthesojourner
 
                                         artifacts.Add(slot, new JObject
@@ -884,8 +851,7 @@ namespace InventoryKamera
                         if (Mappings.ContainsKey(weapon["nameTextMapHash"].ToString()))
                         {
                             var name = Mappings[weapon["nameTextMapHash"].ToString()];
-                            string PascalCase = CultureInfo.GetCultureInfo("en").TextInfo.ToTitleCase(name); // Dull Blade
-                            string nameGOOD = Regex.Replace(PascalCase, @"[\W]", string.Empty);              // DullBlade
+                            string nameGOOD = ToGoodName(name);                                              // DullBlade
                             string nameKey = nameGOOD.ToLower();                                             // dullblade
 
                             if (newData.TryAdd(nameKey, nameGOOD)) status = UpdateStatus.Success;
@@ -980,8 +946,7 @@ namespace InventoryKamera
                     JToken jToken = material["nameTextMapHash"];
                     if (Mappings.TryGetValue(jToken.ToString(), out var name))
                     {
-                        var PascalCase = CultureInfo.GetCultureInfo("en").TextInfo.ToTitleCase(name);
-                        var nameGood = Regex.Replace(PascalCase, @"[\W]", string.Empty);
+                        var nameGood = ToGoodName(name);
                         var nameKey = nameGood.ToLower();
 
                         if (newData.TryAdd(nameKey, nameGood) && status != UpdateStatus.Fail) status = UpdateStatus.Success;
@@ -1069,17 +1034,10 @@ namespace InventoryKamera
             }
         }
 
-        private string ConvertToGOOD(string text)
+        // Converts an English game display name to its GOOD key (preserves all-caps words, unlike GenshinProcesor.ConvertToGood).
+        internal static string ToGoodName(string text)
         {
-            foreach (Match match in Regex.Matches(text, @"&#\d*;"))
-            {
-                if (int.TryParse(Regex.Replace(match.Value, @"\D", string.Empty), out int dec))
-                    text = text.Replace(match.Value, Char.ToString(Convert.ToChar(dec)));
-
-                else
-                    Logger.Warn("Failed to parse decimal value {0} from string {1}", match.Value, text);
-            }
-            var pascal = CultureInfo.GetCultureInfo("en-US").TextInfo.ToTitleCase(text);
+            var pascal = CultureInfo.GetCultureInfo("en").TextInfo.ToTitleCase(text);
             return Regex.Replace(pascal, @"[\W]", string.Empty);
         }
     }

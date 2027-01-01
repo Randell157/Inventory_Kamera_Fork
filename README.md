@@ -270,6 +270,9 @@ Everything this project changed compared to [taiwenlee/Inventory_Kamera](https:/
 - In Classic, `View` → `Theme` → `Dark` is now greyed out as `Dark (Simple and Advanced only)`, since Classic stays light under Dark. When Dark is saved from Simple or Advanced, Classic shows `Light` ticked instead, and your saved Dark theme comes back when you switch back. `Match Windows` still works.
 - Character obtain dates now accept a slash misread as `{` (such as `1/2{2024`), and the scan-complete window now shows an **Obtain dates** section listing any character whose date couldn't be read.
 - **Quick Start Guide and About / Credits** are new at the top of the `Help` menu, and Classic now has a `Help` menu too. The guide walks you through your first scan in five steps. About shows your app and game data versions, who made the app, and its license. They share one window that stays beside the app and closes when a scan starts.
+- If the app can't read the Traveler's name at the start of a scan, it now counts 1 error instead of 2, and no longer adds a blank line to the error log.
+- The download is about 13 MB smaller (17 MB once unzipped), because files the app never used are gone, including an extra text-reading model.
+- In Classic, you can now read the greyed-out labels in Gacha Savior dark (before, they were almost black), and labels no longer overlap the boxes or text next to them.
 
 ### Look and feel
 - Pointing at one of the four built-in scan presets (`Standard scan`, `Full complete scan`, `Genshin Optimizer`, `Nothing`) in the open `Preset` list or Classic's `Preset` menu now shows a short description of what it is for, above the list of sections it scans (`Nothing` shows just the description). In Classic, the menu's pop-ups now stay up for 20 seconds instead of 5, long enough to read them. (1.10.1)

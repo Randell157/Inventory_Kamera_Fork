@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
@@ -52,9 +51,6 @@ namespace InventoryKamera
             int rowsQueued = 0;
             int offset = 0;
             UserInterface.SetWeapon_Max(weaponCount);
-
-            // Determine Delay if delay has not been found before
-            // Scraper.FindDelay(rectangles);
 
             StopScanning = false;
             heldBelowFilter = 0;
@@ -196,12 +192,6 @@ namespace InventoryKamera
             equipped = GetEquippedBitmap(card);
             level = GetLevelBitmap(card);
             refinement = GetRefinementBitmap(card);
-
-            //Navigation.DisplayBitmap(name);
-            //Navigation.DisplayBitmap(locked);
-            //Navigation.DisplayBitmap(equipped);
-            //Navigation.DisplayBitmap(level);
-            //Navigation.DisplayBitmap(refinement);
 
             // Separate to all pieces of card
             List<Bitmap> weaponImages = new List<Bitmap>

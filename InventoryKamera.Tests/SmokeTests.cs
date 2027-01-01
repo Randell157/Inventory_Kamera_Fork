@@ -16,12 +16,10 @@ namespace InventoryKamera.Tests
 
         // The project-file conversion changed how .resx images are embedded.
         // Reading every resource proves the windows' images still load at runtime.
-        // Names match the 1.4.5 release exe. In 1.4.5 only MainForm has an entry (its image);
-        // the other three resource sets are empty there too.
+        // Only MainForm has an entry (its icon); the other two resource sets are empty.
         [DataTestMethod]
         [DataRow("InventoryKamera.Properties.Resources", false)]
         [DataRow("InventoryKamera.MainForm", true)]
-        [DataRow("InventoryKamera.ui.main.MainUI", false)]
         [DataRow("InventoryKamera.ui.ExecutablesForm", false)]
         public void EmbeddedResourcesLoad(string baseName, bool expectEntries)
         {

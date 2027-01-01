@@ -146,10 +146,6 @@ namespace InventoryKamera
 				Logger.Info("{0} Level: {1}", character.NameGOOD, character.Level);
 				Logger.Info("{0} Ascended: {1}", character.NameGOOD, character.Ascended);
 
-				// Scan Experience
-				//experience = ScanExperience();
-				//Navigation.SystemRandomWait(Navigation.Speed.Normal);
-
 				// Scan Constellation
 				if (!Navigation.SelectCharacterConstellation())
 				{
@@ -244,10 +240,6 @@ namespace InventoryKamera
 				// Only keep text up until first space
 				text = Regex.Replace(text, @"\s+\w*", string.Empty);
 
-			}
-			else
-			{
-				UserInterface.AddError(text);
 			}
 			n.Dispose();
 			nameBitmap.Dispose();
@@ -443,42 +435,6 @@ namespace InventoryKamera
 				return levelWithoutCap;
 			}
 			return -1;
-		}
-
-		private static int ScanExperience()
-		{
-			int experience = 0;
-
-			int xOffset = 1117;
-			int yOffset = 151;
-			Bitmap bm = new Bitmap(90, 10);
-			Graphics g = Graphics.FromImage(bm);
-			int screenLocation_X = Navigation.GetPosition().Left + xOffset;
-			int screenLocation_Y = Navigation.GetPosition().Top + yOffset;
-			g.CopyFromScreen(screenLocation_X, screenLocation_Y, 0, 0, bm.Size);
-
-			//Image Operations
-			bm = GenshinProcesor.ResizeImage(bm, bm.Width * 6, bm.Height * 6);
-			//Scraper.ConvertToGrayscale(ref bm);
-			//Scraper.SetInvert(ref bm);
-			GenshinProcesor.SetContrast(30.0, ref bm);
-
-			string text = GenshinProcesor.AnalyzeText(bm);
-			text = text.Trim();
-			text = Regex.Replace(text, @"(?![0-9\s/]).", string.Empty);
-
-			if (Regex.IsMatch(text, "/"))
-			{
-				string[] temp = text.Split('/');
-				experience = Convert.ToInt32(temp[0]);
-			}
-			else
-			{
-				Debug.Print("Error: Found " + experience + " instead of experience");
-				UserInterface.AddError("Found " + experience + " instead of experience");
-			}
-
-			return experience;
 		}
 
 		// How long to look for a readable, steady list before clicking instead.

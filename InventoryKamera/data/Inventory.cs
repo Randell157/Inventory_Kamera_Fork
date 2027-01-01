@@ -55,15 +55,5 @@ namespace InventoryKamera
 		{
 			Artifacts.Add(a);
 		}
-
-		public void AddMaterials(ref HashSet<Material> _material)
-		{
-			Materials.UnionWith(_material);
-		}
-
-		public void AddDevItems(ref HashSet<Material> _material)
-		{
-			DevMaterials.UnionWith(_material);
-		}
 	}
 }

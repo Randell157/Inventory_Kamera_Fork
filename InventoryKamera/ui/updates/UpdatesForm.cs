@@ -124,7 +124,7 @@ namespace InventoryKamera
 			{
 				var p = Theme.PaletteFor(panel);
 				if (p == null || !p.IsGachaSavior) return;
-				using (var path = RoundedRect(new RectangleF(0.5f, 0.5f, panel.Width - 1.5f, panel.Height - 1.5f), 3))
+				using (var path = ThemedGroupBox.RoundedRect(new RectangleF(0.5f, 0.5f, panel.Width - 1.5f, panel.Height - 1.5f), 3))
 				using (var pen = new Pen(p.Border))
 				{
 					e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
@@ -138,18 +138,6 @@ namespace InventoryKamera
 			panel.Controls.Add(badge);
 			Controls.Add(panel);
 			return panel;
-		}
-
-		private static System.Drawing.Drawing2D.GraphicsPath RoundedRect(RectangleF r, float radius)
-		{
-			var path = new System.Drawing.Drawing2D.GraphicsPath();
-			float d = radius * 2;
-			path.AddArc(r.Left, r.Top, d, d, 180, 90);
-			path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-			path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-			path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-			path.CloseFigure();
-			return path;
 		}
 
 		private static void Pair(Control parent, string caption, Label value, int y)

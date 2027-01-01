@@ -57,14 +57,8 @@ namespace InventoryKamera
 		}
 
 		// After a check, Skip, Remind me later or a game data update: the menu-bar button and the dot on
-		// Updates… follow. (1.7.1 and earlier also put "Updates available · Open Updates" on the status line;
-		// the button replaced it, so an old notice there is only cleared.)
-		internal static void Refresh()
-		{
-			if (!ScanSession.IsRunning && IsNoticeText(UserInterface.Status))
-				UserInterface.SetProgramStatus("");
-			Changed?.Invoke();
-		}
+		// Updates… follow.
+		internal static void Refresh() => Changed?.Invoke();
 
 		// The menu-bar button's words (mockup .mockups/update-notice.html, pick C).
 		internal static string ButtonText(UpdateResult result, bool app, bool data) =>
@@ -95,9 +89,6 @@ namespace InventoryKamera
 			Settings.Save();
 			Logger.Info("Game data update: remind me later (after {0})", Settings.DataRemindAfter);
 		}
-
-		internal static bool IsNoticeText(string status) =>
-			status == Updates.StatusText(true, true) || status == Updates.StatusText(true, false) || status == Updates.StatusText(false, true);
 
 		// For tests: forget the last check.
 		internal static void Reset() { Last = null; Changed = null; }
@@ -215,7 +206,7 @@ namespace InventoryKamera
 			var textColor = gs ? (p.IsDarkWindow ? p.PrimaryText : p.MenuBack) : Color.White;
 			using (var parent = new SolidBrush(p?.MenuBack ?? (button.Owner?.BackColor ?? SystemColors.Menu))) g.FillRectangle(parent, 0, 0, button.Width, button.Height);
 			g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-			using (var path = Rounded(box, gs ? 0 : Math.Max(3, button.Height / 6)))
+			using (var path = ThemedGroupBox.RoundedRect(box, gs ? 0 : Math.Max(3, button.Height / 6)))
 			using (var brush = new SolidBrush(fill))
 				g.FillPath(brush, path);
 			using (var bold = new Font(button.Font, FontStyle.Bold))
@@ -224,19 +215,6 @@ namespace InventoryKamera
 				TextRenderer.DrawText(g, button.Text, font, box, textColor,
 					TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
 			}
-		}
-
-		private static System.Drawing.Drawing2D.GraphicsPath Rounded(Rectangle r, int radius)
-		{
-			var path = new System.Drawing.Drawing2D.GraphicsPath();
-			if (radius <= 0) { path.AddRectangle(r); return path; }
-			int d = radius * 2;
-			path.AddArc(r.Left, r.Top, d, d, 180, 90);
-			path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-			path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-			path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-			path.CloseFigure();
-			return path;
 		}
 
 		private static Bitmap DotImage(int size, Color color)

@@ -32,7 +32,7 @@ namespace InventoryKamera
 			g.SmoothingMode = SmoothingMode.AntiAlias;
 			bool lit = !Outline.IsEmpty;
 			using (var pen = new Pen(lit ? Outline : p.Border, lit ? 2 : 1))
-			using (var path = Rounded(lit ? new RectangleF(1, top + 1, Width - 2.5f, Height - top - 2.5f) : new RectangleF(0.5f, top + 0.5f, Width - 1.5f, Height - top - 1.5f), 3))
+			using (var path = RoundedRect(lit ? new RectangleF(1, top + 1, Width - 2.5f, Height - top - 2.5f) : new RectangleF(0.5f, top + 0.5f, Width - 1.5f, Height - top - 1.5f), 3))
 				g.DrawPath(pen, path);
 			g.SmoothingMode = smoothing;
 			if (Text.Length == 0) return;
@@ -42,9 +42,10 @@ namespace InventoryKamera
 			TextRenderer.DrawText(g, Text, titleFont, new Point(left, 0), titleColor, flags);
 		}
 
-		private static GraphicsPath Rounded(RectangleF r, float radius)
+		internal static GraphicsPath RoundedRect(RectangleF r, float radius)
 		{
 			var path = new GraphicsPath();
+			if (radius <= 0) { path.AddRectangle(r); return path; }
 			float d = radius * 2;
 			path.AddArc(r.Left, r.Top, d, d, 180, 90);
 			path.AddArc(r.Right - d, r.Top, d, d, 270, 90);

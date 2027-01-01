@@ -44,11 +44,6 @@ namespace InventoryKamera
 			inventoryPage = InventoryPage.CharacterDevelopmentItems;
 		}
 
-		public MaterialScraper(InventoryPage section) : base()
-		{
-			inventoryPage = section;
-		}
-
 		internal void SetInventoryPage(InventoryPage page)
 		{
 			if (materialPages.Contains(page)) inventoryPage = page;
@@ -64,7 +59,6 @@ namespace InventoryKamera
 			int scrollCount = 0;
 
 			Material material = new Material(null, 0);
-			Material previousMaterial = new Material(null, -1);
 
 			List<Rectangle> rectangles;
 			int page = 1;
@@ -119,8 +113,6 @@ namespace InventoryKamera
 							UserInterface.ResetCharacterDisplay();
 							UserInterface.SetMaterial(nameplate, quantity, material.name, material.count);
 							quantity.Dispose();   // the UI shows its own copy
-
-							previousMaterial.name = material.name;
 						}
 					}
 					nameplate.Dispose();
@@ -263,7 +255,7 @@ namespace InventoryKamera
 				var invert = (Bitmap)gray.Clone();
 				GenshinProcesor.SetInvert(ref invert);
 				var input = GenshinProcesor.AnalyzeText(invert).Split(' ').ToList();
-				Logger.Debug("Scanned mora input: {0}", input.ToString());
+				Logger.Debug("Scanned mora input: {0}", string.Join(" ", input));
 				input.RemoveAll(e => Regex.IsMatch(e.Trim(), @"[^0-9]") || string.IsNullOrWhiteSpace(e.Trim()));
 				var mora = input.LastOrDefault();
 				Logger.Debug("Parsed mora input: {0}", mora);

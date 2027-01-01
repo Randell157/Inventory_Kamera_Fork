@@ -425,7 +425,7 @@ namespace InventoryKamera
 			yield return ("greyed Scan button", Dark.Gray, Dark.ButtonOff);
 		}
 
-		// Exhaustive 52-pair contrast matrix for Gacha Savior themes (4.5:1 text, 3.0:1 active UI components).
+		// Exhaustive 53-pair contrast matrix for Gacha Savior themes (4.5:1 text, 3.0:1 active UI components).
 		internal static IEnumerable<(string What, Color Text, Color Back, double MinRatio)> ContrastPairsFor(ThemePalette p)
 		{
 			yield return ("text / back", p.Text, p.Back, 4.5);
@@ -824,6 +824,8 @@ namespace InventoryKamera
 					c.Paint += (o, e) => { var active = PaletteFor(c); if (!c.Enabled && active != null) Greyed.PaintButton(button, e.Graphics, active); };
 				else if (c is LinkLabel link)
 					c.Paint += (o, e) => { var active = PaletteFor(c); if (!c.Enabled && active != null) Greyed.PaintLabel(link, e.Graphics, active); };
+				else if (c is Label label && !(c is ThemedLabel) && label.Image == null)
+					c.Paint += (o, e) => { var active = PaletteFor(c); if (!c.Enabled && active != null) Greyed.PaintLabel(label, e.Graphics, active); };
 			}
 			if (c is ThemedRadioButton round) round.Refit();
 

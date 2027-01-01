@@ -132,12 +132,7 @@ namespace InventoryKamera
 			else
 			{
 				var link = new LinkLabel { Text = report.ErrorText, AutoSize = true, UseMnemonic = false, ForeColor = UserInterface.ErrorColor, LinkColor = UserInterface.ErrorColor, ActiveLinkColor = UserInterface.ErrorColor, VisitedLinkColor = UserInterface.ErrorColor };
-				link.LinkClicked += (s, e) =>
-				{
-					var log = Path.Combine("logging", "InventoryKamera.log");
-					try { System.Diagnostics.Process.Start(File.Exists(log) ? log : "logging"); }
-					catch (Exception ex) { NLog.LogManager.GetCurrentClassLogger().Warn(ex, "Couldn't open the log"); }
-				};
+				link.LinkClicked += (s, e) => ScanWindows.OpenLog();
 				Controls.Add(link);
 				lines.Add((link, 2));
 			}

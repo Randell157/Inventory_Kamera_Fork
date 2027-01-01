@@ -42,7 +42,7 @@ namespace InventoryKamera.Tests
         public void OnlyANewerTagIsOffered(string tag, bool newer)
         {
             var running = new Version(1, 5, 0, 31337);
-            Assert.AreEqual(newer, ForkRepository.IsNewerRelease(tag, running), tag ?? "null");
+            Assert.AreEqual(newer, Updates.IsNewer(Updates.TagVersion(tag), running), tag ?? "null");
         }
     }
 }

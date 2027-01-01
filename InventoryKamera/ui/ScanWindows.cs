@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -121,6 +122,35 @@ namespace InventoryKamera
 				Process.Start($@"{path}");
 			else
 				Process.Start("explorer.exe");
+		}
+
+		internal static void OpenLog()
+		{
+			var log = Path.Combine("logging", "InventoryKamera.log");
+			try { Process.Start(File.Exists(log) ? log : "logging"); }
+			catch (Exception ex) { Logger.Warn(ex, "Couldn't open the log"); }
+		}
+
+		// White on blue (5.6:1), or Gacha Savior primary CTA; greyed while a scan runs or nothing is ticked.
+		internal static void StyleScanButton(Button scan, Control owner)
+		{
+			var p = Theme.PaletteFor(owner);
+			if (p != null && p.IsGachaSavior)
+			{
+				scan.BackColor = scan.Enabled ? p.Primary : p.ButtonOff;
+				scan.ForeColor = scan.Enabled ? p.PrimaryText : p.DisabledText;
+				scan.FlatAppearance.BorderSize = scan.Enabled ? 0 : 1;
+				scan.FlatAppearance.BorderColor = p.Border;
+				scan.FlatAppearance.MouseOverBackColor = p.PrimaryHover;
+				scan.FlatAppearance.MouseDownBackColor = p.PrimaryDown;
+				return;
+			}
+			scan.FlatAppearance.BorderSize = 0;
+			scan.FlatAppearance.BorderColor = Color.Empty;
+			scan.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 117, 197);
+			scan.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 84, 166);
+			scan.BackColor = scan.Enabled ? Color.FromArgb(0, 103, 192) : Color.FromArgb(220, 220, 220);
+			scan.ForeColor = scan.Enabled ? Color.White : SystemColors.GrayText;
 		}
 
 		// The Optimizer button is on when the last scan has data and none is running. A window checks this when

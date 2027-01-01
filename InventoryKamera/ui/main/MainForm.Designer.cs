@@ -87,7 +87,6 @@ namespace InventoryKamera
             this.updateExecutablesToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.label2 = new System.Windows.Forms.Label();
             this.label3 = new System.Windows.Forms.Label();
-            this.folderBrowserDialog1 = new System.Windows.Forms.FolderBrowserDialog();
             this.MinimumWeaponLevelLabel = new System.Windows.Forms.Label();
             this.MinimumArtifactLevelLabel = new System.Windows.Forms.Label();
             this.ManualExportButton = new System.Windows.Forms.Button();
@@ -1267,7 +1266,6 @@ namespace InventoryKamera
             this.Text = "Inventory Kamera V#";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.Form1_FormClosing);
             this.Load += new System.EventHandler(this.MainForm_Load);
-            this.Shown += new System.EventHandler(this.MainForm_Shown);
             ((System.ComponentModel.ISupportInitialize)(this.CharacterTalent3_PictureBox)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.CharacterTalent2_PictureBox)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.CharacterTalent1_PictureBox)).EndInit();
@@ -1362,7 +1360,6 @@ namespace InventoryKamera
 		private System.Windows.Forms.NumericUpDown ArtifactRarityControl;
 		private System.Windows.Forms.Label label3;
 		private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem1;
-        private System.Windows.Forms.FolderBrowserDialog folderBrowserDialog1;
         private System.Windows.Forms.Label MinimumWeaponLevelLabel;
         private System.Windows.Forms.Label MinimumArtifactLevelLabel;
         private System.Windows.Forms.NumericUpDown MinimumWeaponLevelControl;

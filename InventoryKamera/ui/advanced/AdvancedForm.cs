@@ -2,7 +2,6 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
-using System.IO;
 using System.Windows.Forms;
 
 namespace InventoryKamera
@@ -12,7 +11,6 @@ namespace InventoryKamera
 	// settings as Classic and Simple, so a change shows in every look.
 	public sealed class AdvancedForm : Form, ILookWindow, IScanWindow
 	{
-		private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 		private static Properties.Settings Settings => Properties.Settings.Default;
 
 		// Layout at 100 % (96 DPI): an 864 × 561 client area; options 540 px wide, the right column 288 px.
@@ -459,27 +457,7 @@ namespace InventoryKamera
 
 		#endregion Highlight (Simple's "Change" links)
 
-		// White on blue (5.6:1), or Gacha Savior primary CTA; greyed while a scan runs or nothing is ticked.
-		private void StyleScanButton()
-		{
-			var p = Theme.PaletteFor(this);
-			if (p != null && p.IsGachaSavior)
-			{
-				scan.BackColor = scan.Enabled ? p.Primary : p.ButtonOff;
-				scan.ForeColor = scan.Enabled ? p.PrimaryText : p.DisabledText;
-				scan.FlatAppearance.BorderSize = scan.Enabled ? 0 : 1;
-				scan.FlatAppearance.BorderColor = p.Border;
-				scan.FlatAppearance.MouseOverBackColor = p.PrimaryHover;
-				scan.FlatAppearance.MouseDownBackColor = p.PrimaryDown;
-				return;
-			}
-			scan.FlatAppearance.BorderSize = 0;
-			scan.FlatAppearance.BorderColor = Color.Empty;
-			scan.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 117, 197);
-			scan.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 84, 166);
-			scan.BackColor = scan.Enabled ? Color.FromArgb(0, 103, 192) : Color.FromArgb(220, 220, 220);
-			scan.ForeColor = scan.Enabled ? Color.White : SystemColors.GrayText;
-		}
+		private void StyleScanButton() => ScanWindows.StyleScanButton(scan, this);
 
 		private void ApplyThemeExtras()
 		{
@@ -573,13 +551,7 @@ namespace InventoryKamera
 			if (IsDisposed) return;
 			string status = UserInterface.Status == Looks.HintText ? "" : UserInterface.Status;
 			Status.Text = string.IsNullOrEmpty(status) ? "Ready" : status;
-			// "Updates available · Open Updates": the link opens the Updates window (mockup 2A).
-			if (UpdateNotice.IsNoticeText(status))
-			{
-				Status.Text = status + " · " + Updates.OpenLink;
-				Status.LinkArea = new LinkArea(status.Length + 3, Updates.OpenLink.Length);
-			}
-			else Status.LinkArea = new LinkArea(0, 0);
+			Status.LinkArea = new LinkArea(0, 0);
 			Status.ForeColor = string.IsNullOrEmpty(status) || UserInterface.StatusColor.IsEmpty ? SystemColors.ControlText : UserInterface.StatusColor;
 			ErrorTitle.Text = AdvancedText.ErrorLog(UserInterface.ErrorCount);
 			weaponCount.Text = UserInterface.Weapons.ToString();

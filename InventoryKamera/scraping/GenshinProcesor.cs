@@ -1,17 +1,14 @@
-﻿using Accord;
-using Accord.Imaging;
+﻿using Accord.Imaging;
 using Accord.Imaging.Filters;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Tesseract;
@@ -70,14 +67,6 @@ namespace InventoryKamera
 			"mysticenhancementore",
 			"sanctifyingunction",
 			"sanctifyingessence",
-		};
-
-		internal static readonly List<string> customNames = new List<string>
-		{
-			"Traveler",
-			"Wanderer",
-			"Manequin1",
-			"Manequin2"
 		};
 
 		internal static ConcurrentBag<TesseractEngine> engines;
@@ -275,11 +264,6 @@ namespace InventoryKamera
 			return false;
 		}
 
-		internal static bool IsValidMaterial(string name)
-		{
-			return Materials.ContainsValue(name) || Materials.ContainsKey(name.ToLower());
-		}
-
 		internal static bool IsValidStat(string stat)
 		{
 			return Stats.ContainsValue(stat);
@@ -307,11 +291,6 @@ namespace InventoryKamera
 		internal static bool IsValidElement(string element)
 		{
 			return Elements.ContainsValue(element) || Elements.ContainsKey(element.ToLower());
-		}
-
-		internal static bool IsEnhancementMaterial(string material)
-		{
-			return enhancementMaterials.Contains(material.ToLower()) || Materials.ContainsValue(material) || Materials.ContainsKey(material.ToLower());
 		}
 
 		internal static bool IsValidWeapon(string weapon)
@@ -348,11 +327,6 @@ namespace InventoryKamera
 		internal static string FindClosestWeapon(string name, int maxEdits = 90)
 		{
 			return FindClosestInDict(source: name, targets: Weapons, minConfidence: maxEdits);
-		}
-
-		internal static string FindClosestSetName(string name, int minConfidence = 90)
-		{
-			return FindClosestInDict(source: name, targets: Artifacts, minConfidence: minConfidence);
 		}
 		
 		internal static string FindClosestArtifactSetFromArtifactName(string name, int minConfidence = 90)
@@ -408,14 +382,12 @@ namespace InventoryKamera
 
 		internal static string FindClosestDevelopmentName(string name, int minConfidence = 90)
 		{
-			string value = FindClosestInDict(source: name, targets: DevItems, minConfidence: minConfidence);
-			return !string.IsNullOrWhiteSpace(value) ? value : FindClosestInDict(source: name, targets: Materials, minConfidence: minConfidence);
+			return FindClosestInDict(source: name, targets: DevItems, minConfidence: minConfidence);
 		}
 
 		internal static string FindClosestMaterialName(string name, int minConfidence = 90)
 		{
-			string value = FindClosestInDict(source: name, targets: Materials, minConfidence: minConfidence);
-			return !string.IsNullOrWhiteSpace(value) ? value : FindClosestInDict(source: name, targets: Materials, minConfidence: minConfidence);
+			return FindClosestInDict(source: name, targets: Materials, minConfidence: minConfidence);
 		}
 
 		private static string FindClosestInDict(string source, Dictionary<string, string> targets, int minConfidence)
@@ -471,80 +443,6 @@ namespace InventoryKamera
 			return mostSimilarString;
 		}
 
-		// Adapted from https://stackoverflow.com/a/9454016/13205651
-		private static int CalcDistance_1(string text, string setName, int maxEdits)
-		{
-			int length1 = text.Length;
-			int length2 = setName.Length;
-
-			// Return trivial case - difference in string lengths exceeds threshhold
-			if (Math.Abs(length1 - length2) > maxEdits) { return int.MaxValue; }
-
-			// Ensure arrays [i] / length1 use shorter length
-			if (length1 > length2)
-			{
-				Swap(ref setName, ref text);
-				Swap(ref length1, ref length2);
-			}
-
-			int maxi = length1;
-			int maxj = length2;
-
-			int[] dCurrent = new int[maxi + 1];
-			int[] dMinus1 = new int[maxi + 1];
-			int[] dMinus2 = new int[maxi + 1];
-			int[] dSwap;
-
-			for (int i = 0; i <= maxi; i++) { dCurrent[i] = i; }
-
-			int jm1 = 0, im1 = 0, im2 = -1;
-
-			for (int j = 1; j <= maxj; j++)
-			{
-				// Rotate
-				dSwap = dMinus2;
-				dMinus2 = dMinus1;
-				dMinus1 = dCurrent;
-				dCurrent = dSwap;
-
-				// Initialize
-				int minDistance = int.MaxValue;
-				dCurrent[0] = j;
-				im1 = 0;
-				im2 = -1;
-
-				for (int i = 1; i <= maxi; i++)
-				{
-					int cost = text[im1] == setName[jm1] ? 0 : 1;
-
-					int del = dCurrent[im1] + 1;
-					int ins = dMinus1[i] + 1;
-					int sub = dMinus1[im1] + cost;
-
-					//Fastest execution for min value of 3 integers
-					int min = (del > ins) ? (ins > sub ? sub : ins) : (del > sub ? sub : del);
-
-					if (i > 1 && j > 1 && text[im2] == setName[jm1] && text[im1] == setName[j - 2])
-						min = Math.Min(min, dMinus2[im2] + cost);
-
-					dCurrent[i] = min;
-					if (min < minDistance) { minDistance = min; }
-					im1++;
-					im2++;
-				}
-				jm1++;
-				if (minDistance > maxEdits) { return int.MaxValue; }
-			}
-
-			int result = dCurrent[maxi];
-			return ( result > maxEdits ) ? int.MaxValue : result;
-
-			void Swap<T>(ref T arg1, ref T arg2)
-			{
-                (arg2, arg1) = (arg1, arg2);
-            }
-        }
-
 		private static int LevenshteinDistance(string s1, string s2)
 		{
             int m = s1.Length;
@@ -587,135 +485,6 @@ namespace InventoryKamera
 
         #endregion Element Searching
 
-
-        internal static void FindDelay(List<Rectangle> rectangles)
-		{
-			Navigation.SetDelay(180);
-			int delayOffset = 20;
-			bool bStoppedOnce = false;
-			Bitmap card1; Bitmap card2; Bitmap card3;
-			Rectangle item1 = rectangles[0];
-
-			RECT reference; int width = Navigation.GetWidth(); int height = Navigation.GetHeight();
-
-			#region Get first card
-
-			if (Navigation.GetAspectRatio() == new Size(16, 9))
-			{
-				reference = new RECT(new Rectangle(862, 80, 327, 560));
-
-				int left = (int)Math.Round(reference.Left / 1280.0 * width, MidpointRounding.AwayFromZero);
-				int top = (int)Math.Round(reference.Top / 720.0 * height, MidpointRounding.AwayFromZero);
-				int right = (int)Math.Round(reference.Right / 1280.0 * width, MidpointRounding.AwayFromZero);
-				int bottom = (int)Math.Round(reference.Bottom / 720.0 * height, MidpointRounding.AwayFromZero);
-
-				card1 = Navigation.CaptureRegion(new RECT(left, top, right, bottom));
-			}
-			else // if (Navigation.GetAspectRatio() == new Size(8, 5))
-			{
-				reference = new RECT(new Rectangle(862, 80, 327, 640));
-
-				int left = (int)Math.Round(reference.Left / 1280.0 * width, MidpointRounding.AwayFromZero);
-				int top = (int)Math.Round(reference.Top / 800.0 * height, MidpointRounding.AwayFromZero);
-				int right = (int)Math.Round(reference.Right / 1280.0 * width, MidpointRounding.AwayFromZero);
-				int bottom = (int)Math.Round(reference.Bottom / 800.0 * height, MidpointRounding.AwayFromZero);
-
-				card1 = Navigation.CaptureRegion(new RECT(left, top, right, bottom));
-			}
-
-			#endregion Get first card
-
-			do
-			{
-				if (bStoppedOnce)
-					delayOffset = 10;
-
-				// Do mouse movement to first and second UI element in Inventory
-				Navigation.SetCursor(item1.Center().X, item1.Center().Y);
-				Navigation.Click();
-				Navigation.Wait(((int)Navigation.GetDelay()) - delayOffset);
-
-				Rectangle item2 = rectangles[1];
-				Navigation.SetCursor(item2.Center().X, item2.Center().Y);
-				Navigation.Click();
-				Navigation.Wait(((int)Navigation.GetDelay()) - delayOffset);
-
-				// Take image after second click
-				if (Navigation.GetAspectRatio() == new Size(16, 9))
-				{
-					int left = (int)Math.Round(reference.Left / 1280.0 * width, MidpointRounding.AwayFromZero);
-					int top = (int)Math.Round(reference.Top / 720.0 * height, MidpointRounding.AwayFromZero);
-					int right = (int)Math.Round(reference.Right / 1280.0 * width, MidpointRounding.AwayFromZero);
-					int bottom = (int)Math.Round(reference.Bottom / 720.0 * height, MidpointRounding.AwayFromZero);
-
-					card2 = Navigation.CaptureRegion(new RECT(left, top, right, bottom));
-				}
-				else
-				{
-					int left = (int)Math.Round(reference.Left / 1280.0 * width, MidpointRounding.AwayFromZero);
-					int top = (int)Math.Round(reference.Top / 800.0 * height, MidpointRounding.AwayFromZero);
-					int right = (int)Math.Round(reference.Right / 1280.0 * width, MidpointRounding.AwayFromZero);
-					int bottom = (int)Math.Round(reference.Bottom / 800.0 * height, MidpointRounding.AwayFromZero);
-
-					card2 = Navigation.CaptureRegion(new RECT(left, top, right, bottom));
-				}
-
-				Rectangle item3 = rectangles[2];
-				Navigation.SetCursor(item3.Center().X, item3.Center().Y);
-				Navigation.Click();
-				Navigation.Wait(((int)Navigation.GetDelay()) - delayOffset);
-
-				// Take image after third click
-				if (Navigation.GetAspectRatio() == new Size(16, 9))
-				{
-					int left = (int)Math.Round(reference.Left / 1280.0 * width, MidpointRounding.AwayFromZero);
-					int top = (int)Math.Round(reference.Top / 720.0 * height, MidpointRounding.AwayFromZero);
-					int right = (int)Math.Round(reference.Right / 1280.0 * width, MidpointRounding.AwayFromZero);
-					int bottom = (int)Math.Round(reference.Bottom / 720.0 * height, MidpointRounding.AwayFromZero);
-
-					card3 = Navigation.CaptureRegion(new RECT(left, top, right, bottom));
-				}
-				else
-				{
-					int left = (int)Math.Round(reference.Left / 1280.0 * width, MidpointRounding.AwayFromZero);
-					int top = (int)Math.Round(reference.Top / 800.0 * height, MidpointRounding.AwayFromZero);
-					int right = (int)Math.Round(reference.Right / 1280.0 * width, MidpointRounding.AwayFromZero);
-					int bottom = (int)Math.Round(reference.Bottom / 800.0 * height, MidpointRounding.AwayFromZero);
-
-					card3 = Navigation.CaptureRegion(new RECT(left, top, right, bottom));
-				}
-
-				// logic for continuing to run
-				if (!CompareBitmapsFast(card1, card2) && !CompareBitmapsFast(card2, card3))
-				{
-					Navigation.SetDelay(Navigation.GetDelay() - delayOffset);
-					//Navigation.SystemRandomWait();
-
-					Navigation.SetCursor(item1.Center().X, item1.Center().Y);
-					Navigation.Click();
-					//Navigation.SystemRandomWait();
-				}
-				else
-				{
-					if (bStoppedOnce)
-					{
-                    }
-                    bStoppedOnce = true;
-				}
-			} while (!bStoppedOnce && ( Navigation.GetDelay() - delayOffset > 0 ));
-
-			// delay of compare function
-			Navigation.SetDelay(Navigation.GetDelay() + 7);
-			Debug.WriteLine($"Delay found:  {Navigation.GetDelay()}");
-			card1.Dispose(); card2.Dispose();
-
-			// set back to first element
-			Navigation.SystemWait(Navigation.Speed.Slowest);
-			Navigation.SetCursor(item1.Center().X, item1.Center().Y);
-			Navigation.Click();
-			Navigation.SystemWait(Navigation.Speed.Slower);
-		}
-
         #region Image Operations
 
         internal static Bitmap ResizeImage(System.Drawing.Image image, int width, int height)
@@ -741,18 +510,6 @@ namespace InventoryKamera
 			}
 
 			return destImage;
-		}
-
-		internal static Bitmap ResizeImage(Bitmap image, Size tSize)
-		{
-			int targetWidth = (int)Math.Round((double)image.Width * (tSize.Height / tSize.Width));
-			int targetHeight = (int)Math.Round((double)image.Height * (tSize.Height / tSize.Width));
-			using (var reSized = new Bitmap(targetWidth, targetHeight))
-			using (var g = Graphics.FromImage(reSized))
-			{
-				g.DrawImage(image, 0,0, targetWidth, targetHeight);
-				return (Bitmap)reSized.Clone();
-			}
 		}
 
 		internal static Bitmap ScaleImage(System.Drawing.Image image, double factor)
@@ -835,53 +592,6 @@ namespace InventoryKamera
 			new Invert().ApplyInPlace(bitmap);
 		}
 
-		internal static void SetColor(string colorFilterType, ref Bitmap bitmap)
-		{
-			Bitmap temp = bitmap;
-			Bitmap bmap = (Bitmap)temp.Clone();
-			Color c;
-			for (int i = 0; i < bmap.Width; i++)
-			{
-				for (int j = 0; j < bmap.Height; j++)
-				{
-					c = bmap.GetPixel(i, j);
-					int nPixelR = 0;
-					int nPixelG = 0;
-					int nPixelB = 0;
-					if (colorFilterType == "red")
-					{
-						nPixelR = c.R;
-						nPixelG = c.G - 255;
-						nPixelB = c.B - 255;
-					}
-					else if (colorFilterType == "green")
-					{
-						nPixelR = c.R - 255;
-						nPixelG = c.G;
-						nPixelB = c.B - 255;
-					}
-					else if (colorFilterType == "blue")
-					{
-						nPixelR = c.R - 255;
-						nPixelG = c.G - 255;
-						nPixelB = c.B;
-					}
-					nPixelR = Math.Max(nPixelR, 0);
-					nPixelR = Math.Min(255, nPixelR);
-
-					nPixelG = Math.Max(nPixelG, 0);
-					nPixelG = Math.Min(255, nPixelG);
-
-					nPixelB = Math.Max(nPixelB, 0);
-					nPixelB = Math.Min(255, nPixelB);
-
-					bmap.SetPixel(i, j, Color.FromArgb((byte)nPixelR,
-					  (byte)nPixelG, (byte)nPixelB));
-				}
-			}
-			bitmap = (Bitmap)bmap.Clone();
-		}
-
 		internal static void SetBrightness(int brightness, ref Bitmap bitmap)
 		{
 			if (brightness < -255) brightness = -255;
@@ -917,63 +627,6 @@ namespace InventoryKamera
 		internal static void SetThreshold(int threshold, ref Bitmap bitmap)
 		{
 			new Threshold(threshold).ApplyInPlace(bitmap);
-		}
-
-		internal static void FilterColors(ref Bitmap bm, IntRange red, IntRange green, IntRange blue)
-		{
-			ColorFiltering colorFilter = new ColorFiltering
-			{
-				Red = red,
-				Green = green,
-				Blue = blue,
-				FillColor = new RGB(255,255,255)
-			};
-			colorFilter.ApplyInPlace(bm);
-		}
-
-		internal static bool CompareBitmapsFast(Bitmap bmp1, Bitmap bmp2)
-		{
-			if (bmp1 == null || bmp2 == null)
-				return false;
-			if (object.Equals(bmp1, bmp2))
-				return true;
-			if (!bmp1.Size.Equals(bmp2.Size) || !bmp1.PixelFormat.Equals(bmp2.PixelFormat))
-				return false;
-
-			int bytes = bmp1.Width * bmp1.Height * (System.Drawing.Image.GetPixelFormatSize(bmp1.PixelFormat) / 8);
-
-			bool result = true;
-			byte[] b1bytes = new byte[bytes];
-			byte[] b2bytes = new byte[bytes];
-
-			BitmapData bitmapData1 = bmp1.LockBits(new Rectangle(0, 0, bmp1.Width, bmp1.Height), ImageLockMode.ReadOnly, bmp1.PixelFormat);
-			BitmapData bitmapData2 = bmp2.LockBits(new Rectangle(0, 0, bmp2.Width, bmp2.Height), ImageLockMode.ReadOnly, bmp2.PixelFormat);
-
-			Marshal.Copy(bitmapData1.Scan0, b1bytes, 0, bytes);
-			Marshal.Copy(bitmapData2.Scan0, b2bytes, 0, bytes);
-
-			for (int n = 0; n <= bytes - 1; n++)
-			{
-				if (b1bytes[n] != b2bytes[n])
-				{
-					result = false;
-					break;
-				}
-			}
-
-			bmp1.UnlockBits(bitmapData1);
-			bmp2.UnlockBits(bitmapData2);
-
-			return result;
-		}
-
-		internal static Bitmap PreProcessImage(Bitmap image)
-		{
-			using (var edges = new KirschEdgeDetector().Apply(image)) // Algorithm to find edges. Really good but can take ~1s
-			using (var grayscale = ConvertToGrayscale(edges))
-			{
-				return new Threshold(70).Apply(grayscale);
-			}
 		}
 
 		internal static Bitmap CopyBitmap(Bitmap source, Rectangle region)

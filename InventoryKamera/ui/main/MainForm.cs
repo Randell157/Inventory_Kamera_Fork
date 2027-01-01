@@ -1,24 +1,9 @@
 ﻿using InventoryKamera.ui;
-using Microsoft.WindowsAPICodePack.Dialogs;
-using Newtonsoft.Json;
-using NHotkey;
-using NHotkey.WindowsForms;
-using Octokit;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.Drawing;
 using System.IO;
-using System.Linq;
-using System.Reflection;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading;
 using System.Windows.Forms;
-using WindowsInput.Native;
-using Application = System.Windows.Forms.Application;
 
 namespace InventoryKamera
 {
@@ -178,7 +163,7 @@ namespace InventoryKamera
 
         // 0 means "all" for both of these settings, but that was only in a hover tooltip.
         // Say it in the labels, and show what the current number will do next to each box.
-        private System.Windows.Forms.Label charactersHint, artifactPagesHint;
+        private Label charactersHint, artifactPagesHint;
 
         internal ToolStripMenuItem Presets, StopItem;
 
@@ -231,7 +216,7 @@ namespace InventoryKamera
             foreach (Control below in new Control[] { SortByObtained, SortByObtainedControl, artifactPagesHint })
                 below.Top += row;
             // The pages caption now shares its row with "File Location:", which started under its end: move it right.
-            FileLocation_Label.Left = Math.Max(FileLocation_Label.Left, SortByObtained.Right + 4);
+            AlignClassicLabels();
             Controls.Add(Currency);
             Currency.BringToFront();
         }
@@ -251,9 +236,9 @@ namespace InventoryKamera
             UpdateZeroMeansAllHints();
         }
 
-        private System.Windows.Forms.Label AddHint(Control numberBox)
+        private Label AddHint(Control numberBox)
         {
-            var hint = new System.Windows.Forms.Label
+            var hint = new Label
             {
                 AutoSize = true,
                 ForeColor = SystemColors.GrayText,
@@ -283,6 +268,7 @@ namespace InventoryKamera
             UpdateKeyTextBoxes();
 
             LoadScanSpeed();
+            AlignClassicLabels();
 
             ProgramStatus_Label.Text = "";
             if (string.IsNullOrWhiteSpace(OutputPath_TextBox.Text))
@@ -463,6 +449,34 @@ namespace InventoryKamera
             // The speed drop-down draws its own items (OwnerDrawFixed) at a fixed 15 px; zoomed, its text was cut off.
             ScanSpeed_ComboBox.ItemHeight = Math.Max(15 * percent / Zoom.Normal, ScanSpeed_ComboBox.Font.Height + 2);
             AlignSelectButton();
+            AlignClassicLabels();
+        }
+
+        // Keeps Classic's labels clear of their neighbouring controls after DPI scaling and at every zoom.
+        private void AlignClassicLabels()
+        {
+            int gap = Math.Max(4, (int)Math.Round(4 * DeviceDpi / 96f));
+            int RightOf(Control c) => c.Left + Math.Max(c.Width, c.PreferredSize.Width);
+            void PlaceBefore(Label label, Control rightOfLabel, int minLeft)
+            {
+                int width = Math.Max(label.Width, label.PreferredWidth);
+                label.Left = Math.Max(minLeft, rightOfLabel.Left - gap - width);
+            }
+
+            FileLocation_Label.Left = Math.Max(ScannerOutput_Panel.Left, RightOf(SortByObtained) + gap);
+
+            int leftColumnEnd = Math.Max(RightOf(Language_ComboBox), RightOf(ScanItemsList_Label)) + gap;
+            PlaceBefore(label2, WeaponRarityControl, leftColumnEnd);
+            PlaceBefore(MinimumWeaponLevelLabel, MinimumWeaponLevelControl, leftColumnEnd);
+
+            int weaponBoxEnd = Math.Max(WeaponRarityControl.Right, MinimumWeaponLevelControl.Right) + gap;
+            PlaceBefore(label3, ArtifactRarityControl, weaponBoxEnd);
+            PlaceBefore(MinimumArtifactLevelLabel, numericUpDown1, weaponBoxEnd);
+
+            PlaceBefore(label1, travelerNameTextBox, RightOf(label5) + gap);
+            PlaceBefore(label4, wandererNameTextBox, RightOf(charactersHint) + gap);
+            PlaceBefore(label6, textBox1, RightOf(ObtainDates) + gap);
+            PlaceBefore(label7, textBox2, RightOf(FileLocation_Label) + gap);
         }
 
         // Zoomed, the path box got taller than the scaled button and covered its right edge, so the button
@@ -554,9 +568,6 @@ namespace InventoryKamera
         {
             ScanWindows.OpenFolder(OutputPath_TextBox.Text);
         }
-
-        // The update checks and the first download run once per launch from LookContext, whatever look is open.
-        private void MainForm_Shown(object sender, EventArgs e) { }
 
         private void Export_Button_Click(object sender, EventArgs e)
         {

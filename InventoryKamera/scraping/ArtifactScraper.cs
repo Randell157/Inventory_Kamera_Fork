@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -43,51 +42,6 @@ namespace InventoryKamera
 			StopScanning = false;
 
 			Logger.Info("Found {0} for artifact count.", artifactCount);
-
-
-
-			//if (SortByLevel)
-			//{
-			//	Logger.Debug("Sorting by level to optimize total scan time");
-			//	// Check if sorted by level
-			//	// If not, sort by level
-			//	if (CurrentSortingMethod() != "level")
-			//	{
-			//		Logger.Debug("Not already sorting by level...");
-			//		Navigation.SetCursor(
-			//			X: (int)(230 / 1280.0 * Navigation.GetWidth()),
-			//			Y: (int)(680 / 720.0 * Navigation.GetHeight()));
-			//		Navigation.Click();
-			//		Navigation.Wait();
-			//		Navigation.SetCursor(
-			//			X: (int)(250 / 1280.0 * Navigation.GetWidth()),
-			//			Y: (int)(615 / 720.0 * Navigation.GetHeight()));
-			//		Navigation.Click();
-			//		Navigation.Wait();
-			//	}
-			//	Logger.Debug("Inventory is sorted by level.");
-			//}
-			//else
-			//{
-			//	Logger.Debug("Sorting by quality to scan all artifacts matching quality filter.");
-			//	// Check if sorted by quality
-			//	if (CurrentSortingMethod() != "quality")
-			//	{
-			//		Logger.Debug("Not already sorting by quality...");
-			//		// If not, sort by quality
-			//		Navigation.SetCursor(
-			//			X: (int)(230 / 1280.0 * Navigation.GetWidth()),
-			//			Y: (int)(680 / 720.0 * Navigation.GetHeight()));
-			//		Navigation.Click();
-			//		Navigation.Wait();
-			//		Navigation.SetCursor(
-			//			X: (int)(250 / 1280.0 * Navigation.GetWidth()),
-			//			Y: (int)(645 / 720.0 * Navigation.GetHeight()));
-			//		Navigation.Click();
-			//		Navigation.Wait();
-			//	}
-			//	Logger.Debug("Inventory is sorted by quality");
-			//}
 
 			// Go through artifact list
 			while (cardsQueued < artifactCount)
@@ -164,7 +118,6 @@ namespace InventoryKamera
                 width: (int)((Navigation.IsNormal ? 0.2244 : 0.2236) * Navigation.GetWidth()),
                 height: (int)((Navigation.IsNormal ? 0.0422 : 0.0367) * Navigation.GetHeight())))
             {
-                //Navigation.DisplayBitmap(x);
 				var t = GenshinProcesor.AnalyzeText(x).Trim().ToLower();
 				if (t != null && t.Contains("filter"))
 				{
@@ -182,7 +135,6 @@ namespace InventoryKamera
                 width: (int)( 0.0375 * Navigation.GetWidth()),
                 height: (int)(0.0347 * Navigation.GetHeight())))
             {
-				//Navigation.DisplayBitmap(x);	
                 Color sortObtainedTrue = Color.FromArgb(255, 224, 198, 147);
                 Color sortObtainedStatus = x.GetPixel((int)x.Width / 2,(int) x.Height / 2);
                 var sortObtained = GenshinProcesor.CompareColors(sortObtainedTrue, sortObtainedStatus);
@@ -216,14 +168,6 @@ namespace InventoryKamera
             level = GetLevelBitmap(card, _sanctify);
             subStats = GetSubstatsBitmap(card, _sanctify);
 
-			//Navigation.DisplayBitmap(name);
-			//Navigation.DisplayBitmap(locked);
-			//Navigation.DisplayBitmap(equipped);
-			//Navigation.DisplayBitmap(mainStat);
-			//Navigation.DisplayBitmap(subStats);
-			//Navigation.DisplayBitmap(level);
-			//Navigation.DisplayBitmap(sanctify);
-
             // Separate to all pieces of artifact and add to pics
             List<Bitmap> artifactImages = new List<Bitmap>
 			{
@@ -238,7 +182,7 @@ namespace InventoryKamera
                 card
 			};
 
-            bool belowRarity = GetRarity(name) < ScanSettings.Current.MinimumArtifactRarity;
+            bool belowRarity = GetQuality(name) < ScanSettings.Current.MinimumArtifactRarity;
             bool belowLevel = ScanArtifactLevel(level) < ScanSettings.Current.MinimumArtifactLevel;
             StopScanning = (SortByLevel && belowLevel) || (!SortByLevel && belowRarity);
 
@@ -321,7 +265,7 @@ namespace InventoryKamera
 			{
 				int a_name = 0; int a_gearSlot = 1; int a_mainStat = 2; int a_level = 3; int a_subStats = 4; int a_equippedCharacter = 5; int a_lock = 6; 
 				// Get Rarity
-				rarity = GetRarity(bm[a_name]);
+				rarity = GetQuality(bm[a_name]);
 
 				// Check for the equipped bar's colour
 				bool b_equipped = LooksEquipped(bm[a_equippedCharacter]);
@@ -351,23 +295,6 @@ namespace InventoryKamera
 				equippedCharacter = taskEquip.Result;
 			}
 			return new Artifact(setName, rarity, level, gearSlot, mainStat, subStats, unactivatedSubStats, equippedCharacter, id, _lock);
-		}
-
-		private static int GetRarity(Bitmap bm)
-		{
-			var averageColor = new ImageStatistics(bm);
-
-			Color fiveStar = Color.FromArgb(255, 188, 105, 50);
-			Color fourStar = Color.FromArgb(255, 161, 86, 224);
-			Color threeStar = Color.FromArgb(255, 81, 127, 203);
-			Color twoStar = Color.FromArgb(255, 42, 143, 114);
-			Color oneStar = Color.FromArgb(255, 114, 119, 138);
-
-			var colors = new List<Color> { Color.Black, oneStar, twoStar, threeStar, fourStar, fiveStar };
-
-			var c = GenshinProcesor.ClosestColor(colors, averageColor);
-
-			return colors.IndexOf(c);
 		}
 
 		public static bool IsEnhancementMaterial(Bitmap card)

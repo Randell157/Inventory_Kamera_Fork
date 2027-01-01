@@ -14,16 +14,7 @@ namespace InventoryKamera.Tests
 	[TestClass]
 	public sealed class ThemeTests
 	{
-		private static double Contrast(Color a, Color b)
-		{
-			double L(Color c)
-			{
-				double Channel(int v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }
-				return 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
-			}
-			double x = L(a), y = L(b);
-			return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
-		}
+		private static double Contrast(Color a, Color b) => StatusColorTests.Contrast(a, b);
 
 		[TestMethod]
 		public void EveryDarkTextColourIsReadable()
@@ -1036,6 +1027,90 @@ namespace InventoryKamera.Tests
 					Assert.IsTrue(updates2.AppLatest.Font.Bold, "UpdatesForm AppLatest stays Bold");
 					Assert.AreEqual("Segoe UI", updates2.DataNewest.Font.FontFamily.Name, "UpdatesForm DataNewest restored Segoe UI");
 					Assert.IsTrue(updates2.DataNewest.Font.Bold, "UpdatesForm DataNewest stays Bold");
+				}
+			}
+			finally
+			{
+				Properties.Settings.Default.Look = (int)Look.Simple;
+				Properties.Settings.Default.Theme = (int)ThemeChoice.Light;
+				Theme.Refresh();
+				Theme.WindowsIsDark = windowsWas;
+				isolation.RestoreGlobalsAndRemoveOwnSandbox();
+				UserInterface.Init(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+			}
+		}
+
+		[TestMethod]
+		public void ClassicDisabledLabelsReadInGachaSaviorDarkAndFileLocationClearsArtifactPages()
+		{
+			var isolation = new MaterialQuantityTests();
+			isolation.IsolateSettingsDataAndLogs();
+			var windowsWas = Theme.WindowsIsDark;
+			Theme.WindowsIsDark = () => false;
+			try
+			{
+				var settings = Properties.Settings.Default;
+				settings.ScanWeapons = false;
+				settings.ScanArtifacts = false;
+				settings.ScanCharacters = false;
+				settings.ReadObtainDates = true;
+				settings.Look = (int)Look.Classic;
+				Theme.Set(ThemeChoice.GachaSaviorDark);
+
+				using (var classic = new MainForm())
+				{
+					SimpleLookTests.Bind(classic);
+					classic.ShowSections();
+
+					Label Field(string name) => (Label)typeof(MainForm).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(classic);
+					var pages = Field("SortByObtained");
+					var fileLoc = Field("FileLocation_Label");
+					var man2 = Field("label7");
+					var weaponRarity = Field("label2");
+
+					Assert.IsFalse(weaponRarity.Enabled, "unticked weapons disables its label");
+					Assert.IsFalse(pages.Enabled, "unticked artifacts disables its label");
+
+					// Render disabled Classic label under Gacha Savior dark: must draw bright theme Gray pixels, not near-black.
+					var expectedGray = Theme.Palettes.GachaSaviorDark.Gray;
+					using (var bmp = new Bitmap(Math.Max(1, weaponRarity.Width), Math.Max(1, weaponRarity.Height)))
+					{
+						weaponRarity.DrawToBitmap(bmp, new Rectangle(Point.Empty, bmp.Size));
+						int grayPixels = 0;
+						for (int y = 0; y < bmp.Height; y++)
+							for (int x = 0; x < bmp.Width; x++)
+							{
+								var px = bmp.GetPixel(x, y);
+								if (Math.Abs(px.R - expectedGray.R) <= 25 && Math.Abs(px.G - expectedGray.G) <= 25 && Math.Abs(px.B - expectedGray.B) <= 25)
+									grayPixels++;
+							}
+						Assert.IsTrue(grayPixels > 20, $"disabled Classic label should paint in Gacha Savior dark Gray ({expectedGray}), found {grayPixels} matching pixels");
+					}
+
+					// At every zoom (including round-trip back to 100%), Classic's labels must clear their neighbouring controls.
+					Control Ctrl(string name) => (Control)typeof(MainForm).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(classic);
+					var pairs = new[] {
+						(Field("label2"), Ctrl("WeaponRarityControl"), "Minimum Weapon Rarity"),
+						(Field("MinimumWeaponLevelLabel"), Ctrl("MinimumWeaponLevelControl"), "Minimum Weapon Level"),
+						(Field("label3"), Ctrl("ArtifactRarityControl"), "Minimum Artifact Rarity"),
+						(Field("MinimumArtifactLevelLabel"), Ctrl("numericUpDown1"), "Minimum Artifact Level"),
+						(Field("label1"), Ctrl("travelerNameTextBox"), "Traveler's Name"),
+						(Field("label4"), Ctrl("wandererNameTextBox"), "Wanderer's Name"),
+						(Field("label6"), Ctrl("textBox1"), "Mannequin (f) Name"),
+						(Field("label7"), Ctrl("textBox2"), "Mannequin (m) Name"),
+					};
+					foreach (int zoom in new[] { 100, 150, 175, 300, 100 })
+					{
+						Zoom.Set(classic, zoom);
+						int pagesRight = pages.Left + Math.Max(pages.Width, pages.PreferredWidth);
+						Assert.IsTrue(fileLoc.Left >= pagesRight + 2, $"zoom {zoom}%: FileLocation_Label.Left ({fileLoc.Left}) overlaps SortByObtained right ({pagesRight})");
+						Assert.IsTrue(fileLoc.Right <= man2.Left, $"zoom {zoom}%: FileLocation_Label.Right ({fileLoc.Right}) overlaps label7.Left ({man2.Left})");
+						foreach (var (lbl, box, name) in pairs)
+						{
+							int labelRight = lbl.Left + Math.Max(lbl.Width, lbl.PreferredWidth);
+							Assert.IsTrue(labelRight + 2 <= box.Left, $"zoom {zoom}%: {name} right ({labelRight}) overlaps box left ({box.Left})");
+						}
+					}
 				}
 			}
 			finally

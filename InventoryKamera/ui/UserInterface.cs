@@ -121,7 +121,7 @@ namespace InventoryKamera
 			}
 			catch (Exception e)
 			{
-				Logger.Debug($"Problem updating picturebox {0}\n{1}", pictureBox.Name, e);
+				Logger.Debug("Problem updating picturebox {0}\n{1}", pictureBox.Name, e);
 			}
 		}
 
@@ -140,7 +140,7 @@ namespace InventoryKamera
 			}
 			catch (Exception e)
 			{
-				Logger.Debug($"Problem updating picturebox {0}\n{1}", textBox.Name, e);
+				Logger.Debug("Problem updating text box {0}\n{1}", textBox.Name, e);
 			}
 		}
 
@@ -158,7 +158,7 @@ namespace InventoryKamera
 			}
 			catch (Exception e)
 			{
-				Logger.Debug($"Problem updating picturebox {0}\n{1}", label.Name, e);
+				Logger.Debug("Problem updating label {0}\n{1}", label.Name, e);
 
 			}
 		}
@@ -233,9 +233,6 @@ namespace InventoryKamera
 			ResetCharacterDisplay();
 			UpdateElements(nameLine, $"Name: {name}\nJoined party: {joined}", cName_PictureBox, character_TextBox);
 		}
-
-		// For tests: what the character text box shows.
-		internal static string CharacterText => character_TextBox?.Text;
 
 		public static void SetWeapon_Max(int value)
 		{
