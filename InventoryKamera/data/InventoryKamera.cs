@@ -18,7 +18,7 @@ namespace InventoryKamera
 		public List<Character> Characters;
 		// 1.8.0: when each character joined the party (GOOD key → date), read from the Character Archive.
 		internal Dictionary<string, DateTime> ObtainDates = new Dictionary<string, DateTime>();
-		// 1.10.2: characters whose obtain date wasn't read (shown in ScanCompleteWindow).
+		// 1.11.0: characters whose obtain date wasn't read (shown in ScanCompleteWindow).
 		internal List<string> MissingObtainDates = new List<string>();
 		internal Currency Currency;   // 1.9.0: null unless the currency pass ran
 

@@ -55,7 +55,7 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual("Match Windows", Theme.MenuText(ThemeChoice.MatchWindows));
 		}
 
-		// 1.10.2: NumericUpDown child controls (UpDownButtons, UpDownEdit) create their handles after the
+		// 1.11.0: NumericUpDown child controls (UpDownButtons, UpDownEdit) create their handles after the
 		// parent's HandleCreated fires, so WindowsThemeFor must match c.Parent is NumericUpDown for fresh dark starts.
 		[TestMethod]
 		public void NumericUpDownPartsUseDarkExplorerTheme()
@@ -525,7 +525,7 @@ namespace InventoryKamera.Tests
 					}
 				}
 
-				// 1.10.2 Step 4b: a saved Dark theme shows Light ticked in Classic (not the greyed Dark item),
+				// 1.11.0 Step 4b: a saved Dark theme shows Light ticked in Classic (not the greyed Dark item),
 				// and stays saved when returning to Simple or Advanced.
 				Theme.Set(ThemeChoice.Dark);
 				Assert.AreEqual(ThemeChoice.Dark, Theme.Choice);

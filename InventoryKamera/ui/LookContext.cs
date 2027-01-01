@@ -126,7 +126,12 @@ namespace InventoryKamera
 		{
 			if (checksDone) return;   // once per launch, not again after switching looks
 			checksDone = true;
+			// 1.11.0: restarted by Repair: the Updates window opens again and says how it went.
+			int repaired = UpdatesForm.RepairedCount(Environment.GetCommandLineArgs());
+			if (repaired > 0) UpdatesForm.ShowFor(window, updates => updates.ShowRepairedAsync(repaired));
 			if (sender is ILookWindow lookWindow) await AppStartup.RunChecksAsync(lookWindow);
+			try { await RemovePrompt.ShowWhenReadyAsync(() => window, Application.StartupPath); }
+			catch (Exception ex) { Logger.Warn(ex, "Couldn't move the files this version doesn't use"); }
 		}
 
 		// Saves the look and shows its window. Not while a scan runs (the scan reports to its window).

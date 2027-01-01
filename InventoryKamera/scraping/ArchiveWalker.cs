@@ -59,7 +59,7 @@ namespace InventoryKamera
 			// GOOD key ("Vesna"; "Traveler" for every Traveler) → the date they joined.
 			internal readonly Dictionary<string, DateTime> Dates = new Dictionary<string, DateTime>(StringComparer.Ordinal);
 			internal readonly List<string> Unmatched = new List<string>();
-			// 1.10.2: owned characters whose card was named, but whose date couldn't be read.
+			// 1.11.0: owned characters whose card was named, but whose date couldn't be read.
 			internal readonly List<string> UnreadableNames = new List<string>();
 			internal bool Opened;
 			internal int Clicked, Grey, NotObtained, Unreadable, Mannequins, NoResponse, RowsSkipped, Passes;
@@ -156,7 +156,7 @@ namespace InventoryKamera
 			return new List<string>();
 		}
 
-		/// <summary>1.10.2: characters whose archive date was unreadable when other dates were read.</summary>
+		/// <summary>1.11.0: characters whose archive date was unreadable when other dates were read.</summary>
 		internal static List<string> UnreadableMissing(Result walk)
 		{
 			if (walk == null || walk.Dates.Count == 0) return new List<string>();
@@ -167,7 +167,7 @@ namespace InventoryKamera
 			return missing;
 		}
 
-		/// <summary>1.10.2: combines missing dates on scanned characters with any unreadable archive cards (e.g. partial character scan or dates-only).</summary>
+		/// <summary>1.11.0: combines missing dates on scanned characters with any unreadable archive cards (e.g. partial character scan or dates-only).</summary>
 		internal static List<string> MissingDates(bool scanCharacters, IEnumerable<Character> characters, Result walk)
 		{
 			var unreadable = UnreadableMissing(walk);

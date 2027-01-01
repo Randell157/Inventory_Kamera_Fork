@@ -42,6 +42,11 @@ namespace InventoryKamera
 		internal readonly Button CheckNow = new Button(), Close_ = new Button();
 		private Panel appPanel, dataPanel;
 		private Label appHeading, dataHeading;
+		// 1.11.0: Verify files (mockup "verify-files", 2A / 3A), in the Inventory Kamera part
+		internal readonly LinkLabel VerifyLink = new LinkLabel(), VerifyText = new LinkLabel();
+		internal readonly Label VerifyNote = new ThemedLabel(), VerifyHeading = new ThemedLabel();
+		internal readonly TextBox VerifyList = new TextBox();
+		internal readonly Button Repair = new Button();
 
 		internal UpdateResult Result { get; private set; }
 		internal bool Busy { get; private set; }
@@ -78,6 +83,8 @@ namespace InventoryKamera
 			Theme.AttachPopup(this, ApplyThemeExtras);   // 1.8.0 / 1.10.0: follows dark and Gacha Savior themes
 			PositionDynamic();
 
+			// Close is greyed while busy, but Alt+F4 isn't: a download would go on and restart the app later. The restart itself closes with another reason.
+			FormClosing += (s, e) => { if (Busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
 			Shown += async (s, e) => { if (Result == null) await RunCheckAsync(); };
 			ShowResult(UpdateNotice.Last);
 			// 1.9.2 (your screenshot): the notes box was the first control that takes focus, and a text box
@@ -193,6 +200,8 @@ namespace InventoryKamera
 			}
 			StylePrimary(UpdateApp);
 			StylePrimary(UpdateData);
+			StylePrimary(Repair);
+			ApplyBoldFont(VerifyHeading, Checked != null && Checked.Problems.Count > 0);
 			ApplyBoldFont(AppLatest, Result != null && Result.AppNewer);
 			ApplyBoldFont(DataNewest, Result != null && Result.DataNewer);
 			PositionDynamic();
@@ -216,6 +225,8 @@ namespace InventoryKamera
 			if (dataHeading != null) DataBadge.Left = dataHeading.Left + dataHeading.PreferredWidth + gap;
 			if (DownloadAgain != null && DownloadAgainNote != null)
 				DownloadAgainNote.Left = DownloadAgain.Left + DownloadAgain.PreferredWidth + (int)Math.Round(8 * Zoom.Current(this) / 100f);
+			VerifyNote.Left = VerifyLink.Left + VerifyLink.PreferredWidth + (int)Math.Round(8 * Zoom.Current(this) / 100f);
+			PlaceVerify();
 		}
 
 		void IZoomed.Zoomed(int percent) => PositionDynamic();
@@ -229,7 +240,7 @@ namespace InventoryKamera
 			Notes.ReadOnly = true;
 			Notes.ScrollBars = ScrollBars.Vertical;
 			Notes.BackColor = Color.FromArgb(251, 251, 251);
-			Notes.SetBounds(10, 80, 462, 110);
+			Notes.SetBounds(10, 80, 462, 88);
 			Notes.AccessibleName = "Release notes";
 			app.Controls.Add(Notes);
 			AppMessage.SetBounds(10, 80, 462, 40);
@@ -251,6 +262,31 @@ namespace InventoryKamera
 			AppHint.LinkClicked += (s, e) => OpenRelease();
 			Hint(UpdateHint, SystemColors.GrayText);
 			app.Controls.Add(AppHint);
+
+			VerifyLink.Text = "Verify files";
+			VerifyLink.AutoSize = true;
+			VerifyLink.Location = new Point(10, 102);
+			VerifyLink.LinkClicked += async (s, e) => await VerifyAsync();
+			VerifyNote.Text = VerifyNoteText;
+			VerifyNote.AutoSize = true;
+			VerifyNote.ForeColor = SystemColors.GrayText;
+			VerifyNote.Location = new Point(90, 102);
+			VerifyHeading.SetBounds(10, 122, 462, 18);
+			VerifyList.Multiline = true;
+			VerifyList.ReadOnly = true;
+			VerifyList.WordWrap = false;
+			VerifyList.ScrollBars = ScrollBars.Vertical;
+			VerifyList.BackColor = Color.FromArgb(251, 251, 251);
+			VerifyList.SetBounds(10, 142, 462, 44);
+			VerifyList.AccessibleName = "Files that need repair";
+			VerifyText.SetBounds(10, 190, 462, 36);
+			VerifyText.LinkColor = VerifyText.ActiveLinkColor = VerifyText.VisitedLinkColor = Blue;
+			VerifyText.LinkClicked += (s, e) => verifyLink?.Invoke();
+			Repair.Text = "Repair";
+			Repair.SetBounds(392, 234, 80, 28);
+			Primary(Repair);
+			Repair.Click += async (s, e) => await RepairAsync();
+			app.Controls.AddRange(new Control[] { VerifyLink, VerifyNote, VerifyHeading, VerifyList, VerifyText, Repair });
 		}
 
 		private void BuildData()
@@ -327,6 +363,8 @@ namespace InventoryKamera
 			if (result == null) Message(AppMessage, "Checking…", SystemColors.GrayText);
 			else if (result.AppError != null) Message(AppMessage, result.AppError, Red);
 			else if (!appNew) Message(AppMessage, "✓ This is the latest version.", Green);
+			offering = appNew;
+			ShowVerify();
 
 			var local = result?.DataLocal ?? AppStartup.Database?.LocalVersion;
 			DataHave.Text = local == null ? "None yet" : "Genshin Impact " + local.ToString(2);
@@ -352,7 +390,7 @@ namespace InventoryKamera
 		private void SetBusy(bool busy)
 		{
 			Busy = busy;
-			CheckNow.Enabled = Close_.Enabled = UpdateData.Enabled = DataLater.Enabled = DownloadAgain.Enabled = !busy;
+			CheckNow.Enabled = Close_.Enabled = UpdateData.Enabled = DataLater.Enabled = DownloadAgain.Enabled = VerifyLink.Enabled = Repair.Enabled = !busy;
 			ControlBox = !busy;
 			// Greying Close while busy moved the focus to the next control (the notes, or the switch); back on Close.
 			if (!busy) ActiveControl = Close_;
@@ -410,7 +448,167 @@ namespace InventoryKamera
 			Notes.Visible = Skip.Visible = AppLater.Visible = AppHint.Visible = false;
 			AppMessage.Visible = true;
 			AppBadge.Visible = false;
+			offering = false;
+			Checked = null;
+			ShowVerify();
 		}
+
+		#region Verify files and Repair (1.11.0)
+
+		internal const string VerifyNoteText = "Checks for missing or damaged app files.", VerifyingText = "Checking files…";
+		internal const string RepairFailed = "Repair didn’t work, so nothing was changed.";
+		internal const string RestartFailed = "The files were replaced, but the app couldn’t restart. Close it and open it again.";
+		private const string RepairedArgument = "--repaired";
+
+		// Compares the app's files with its list, off the window's thread. Tests replace it.
+		internal Func<Task<FileCheck>> CheckFiles = () => Task.Run(() => AppFiles.Check(Application.StartupPath));
+		// The last check's result; null before one.
+		internal FileCheck Checked { get; private set; }
+		// How many files Repair is putting back, for the new app to say so.
+		internal static string RestartArguments { get; private set; } = "";
+		private bool offering;   // the newer version's notes and buttons are showing
+		private bool Newer => Result != null && Result.AppNewer;   // also after Skip or Remind me later, when only Update… is left
+		private Action verifyLink;
+
+		internal static string RepairText(string version, long zipBytes) =>
+			$"Repair downloads Inventory Kamera {version}{(zipBytes > 0 ? $" ({SelfUpdate.SizeText(zipBytes)})" : "")} from GitHub, replaces these files, and restarts the app. It keeps your settings, game data, logs, and exports.";
+
+		internal static string ProblemsText(int count) => count == 1 ? "✕ 1 file needs repair" : $"✕ {count} files need repair";
+		internal static string MovedText(int count) => $"Moved {count} unused {(count == 1 ? "file" : "files")} to the “Remove” folder. You can delete it.";
+		internal static string RepairedText(int count) => $"✓ Repaired {count} {(count == 1 ? "file" : "files")}.";
+
+		internal static int RepairedCount(string[] arguments)
+		{
+			int at = Array.IndexOf(arguments, RepairedArgument);
+			return at >= 0 && at + 1 < arguments.Length && int.TryParse(arguments[at + 1], out int count) && count > 0 && count < 1000 ? count : 0;
+		}
+
+		internal async Task VerifyAsync()
+		{
+			if (Busy) return;
+			SetBusy(true);
+			VerifyNote.Text = VerifyingText;
+			try { Checked = await CheckFiles(); }
+			catch (Exception ex)
+			{
+				Logger.Error(ex, "Verify files failed");
+				Checked = null;
+			}
+			finally
+			{
+				VerifyNote.Text = Checked == null ? "The check didn’t work. See the log." : VerifyNoteText;
+				SetBusy(false);
+			}
+			ShowVerify();
+		}
+
+		// After Repair restarted the app: checked again, so it only says so when the files really are fine.
+		internal async Task ShowRepairedAsync(int count)
+		{
+			while (Busy) await Task.Delay(50);   // the window's own update check
+			if (IsDisposed) return;   // closed in between
+			await VerifyAsync();
+			if (Checked != null && Checked.Problems.Count == 0) Message(VerifyHeading, RepairedText(count), Green);
+		}
+
+		// The result under the link. A newer version fixes damaged files too, so then there's Update… and no Repair.
+		private void ShowVerify()
+		{
+			bool shown = Checked != null, bad = shown && Checked.Problems.Count > 0;
+			Notes.Visible = offering && !shown;
+			AppMessage.Visible = !offering && !(shown && (Newer || Result?.AppError != null));   // the result takes its place
+			VerifyHeading.Visible = shown;
+			VerifyList.Visible = bad;
+			VerifyText.Visible = bad || shown && Checked.Moved.Count > 0;
+			Repair.Visible = bad && !Newer;
+			if (bad)
+			{
+				Message(VerifyHeading, ProblemsText(Checked.Problems.Count), Red);
+				VerifyList.Lines = Checked.Problems.ConvertAll(p => (p.Missing ? "Missing\t" : "Damaged\t") + p.Name).ToArray();
+				VerifyList.Select(0, 0);
+				if (Newer) Explain($"Updating to {Result.Latest?.ToString(3)} also fixes these files.", SystemColors.ControlText);
+				else
+				{
+					var current = Result?.Current ?? new OnlineUpdateSource().Current;
+					Explain(RepairText(current.ToString(3), SameVersion(Result) ? Result.AssetSize : 0), SystemColors.GrayText);
+				}
+			}
+			else if (shown)
+			{
+				Message(VerifyHeading, $"✓ All {Checked.Total} files are fine.", Green);
+				if (Checked.Moved.Count > 0) Explain(MovedText(Checked.Moved.Count), SystemColors.ControlText, "Open\u00A0folder", () => AppFiles.OpenRemoveFolder(Application.StartupPath));
+			}
+			ApplyBoldFont(VerifyHeading, bad);
+			PlaceVerify();
+		}
+
+		private void Explain(string text, Color color, string link = null, Action clicked = null)
+		{
+			VerifyText.Text = link == null ? text : text + " " + link;
+			VerifyText.LinkArea = link == null ? new LinkArea(0, 0) : new LinkArea(text.Length + 1, link.Length);
+			VerifyText.ForeColor = color;
+			verifyLink = clicked;
+		}
+
+		// The link goes under whatever is above it: the notes, a one-line message, or a check's error (two lines).
+		// Measured from controls that never move, so it follows the zoom and Windows' scaling.
+		private void PlaceVerify()
+		{
+			float f = Notes.Width / 462f;
+			int S(int px) => (int)Math.Round(px * f);
+			bool shown = Checked != null, error = !offering && Result?.AppError != null;
+			AppMessage.Height = S(error ? 40 : 20);
+			int y = offering && !shown ? 172 : shown && (Newer || error) ? 80 : error ? 122 : 102;
+			VerifyLink.Top = VerifyNote.Top = S(y);
+			VerifyHeading.Top = S(y + 23);
+			VerifyList.Top = S(y + 43);
+			VerifyText.Top = S(shown && Checked.Problems.Count > 0 ? y + 89 : y + 43);
+			VerifyText.Height = S(Newer ? 20 : 36);   // Update… and its neighbours are right below
+		}
+
+		private static bool SameVersion(UpdateResult result) =>
+			result?.Latest != null && result.Current != null && result.AppError == null && result.Latest.Equals(Updates.TagVersion(result.Current.ToString(3)));
+
+		// Installs this same version again, with the updater's own checks, and restarts.
+		internal async Task RepairAsync()
+		{
+			if (Busy || ScanSession.IsRunning || Checked == null || Checked.Problems.Count == 0) return;
+			int count = Checked.Problems.Count;
+			bool replaced = false;
+			var amber = Color.FromArgb(146, 64, 14);
+			SetBusy(true);
+			Explain("Starting the download…", amber);
+			try
+			{
+				// Opened without internet, or from a saved check that has no download in it: ask GitHub now.
+				if (!SameVersion(Result) || Result.AssetUrl == null)
+				{
+					var found = await check();
+					if (found != null && found.AppNewer) { ShowResult(found); return; }   // Update… instead
+					if (!SameVersion(found)) throw new UpdateRefused(found?.AppError ?? "GitHub's latest release isn't this version.");
+					ShowResult(found);
+					Explain("Starting the download…", amber);
+				}
+				SelfUpdate.CheckRelease(Result);
+				await install(Result, new OnWindow(this, text => Explain(text, amber)));
+				replaced = true;
+				Logger.Info("Repaired {0} files with {1}; restarting", count, Result.LatestTag);
+				RestartArguments = RepairedArgument + " " + count;
+				Restarting = true;
+				restart?.Invoke();
+			}
+			catch (Exception ex)
+			{
+				Logger.Error(ex, "Repair failed");
+				Restarting = false;   // the window can be closed
+				RestartArguments = "";   // not for a later Update…
+				if (replaced) Explain(RestartFailed, Red);
+				else Explain(RepairFailed, Red, ReleasePageLink, OpenRelease);
+			}
+			finally { if (!Restarting) SetBusy(false); }
+		}
+
+		#endregion Verify files and Repair (1.11.0)
 
 		#region One-click update (step 6)
 
@@ -493,7 +691,7 @@ namespace InventoryKamera
 		// Starts the new exe (it inherits this one's administrator rights, so no second prompt) and closes this one.
 		private static void RestartApp()
 		{
-			Process.Start(new ProcessStartInfo(Path.Combine(Application.StartupPath, SelfUpdate.ExeName)) { WorkingDirectory = Application.StartupPath, UseShellExecute = false });
+			Process.Start(new ProcessStartInfo(Path.Combine(Application.StartupPath, SelfUpdate.ExeName), RestartArguments) { WorkingDirectory = Application.StartupPath, UseShellExecute = false });
 			Application.Exit();
 		}
 
@@ -505,9 +703,8 @@ namespace InventoryKamera
 
 		private void OpenRelease()
 		{
-			if (string.IsNullOrEmpty(Result?.ReleaseUrl)) return;
-			string url = ReleasePageUrl(Result.ReleaseUrl);
-			Logger.Info("Opening the release page for {0}: {1}", Result.LatestTag, url);
+			string url = ReleasePageUrl(Result?.ReleaseUrl);
+			Logger.Info("Opening the release page for {0}: {1}", Result?.LatestTag, url);
 			try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
 			catch (Exception ex) { Logger.Warn(ex, "Couldn't open the release page"); }
 		}

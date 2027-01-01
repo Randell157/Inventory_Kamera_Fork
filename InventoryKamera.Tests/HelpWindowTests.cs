@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 namespace InventoryKamera.Tests
 {
-	// 1.10.2 step 4d: the Help window (Quick Start and About), opened from Help in every look.
+	// 1.11.0: the Help window (Quick Start and About), opened from Help in every look.
 	[TestClass]
 	public sealed class HelpWindowTests
 	{

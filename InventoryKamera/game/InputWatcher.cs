@@ -9,7 +9,7 @@ namespace InventoryKamera
 	// What the user did that stopped a scan.
 	internal enum UserInput { None, Key, Click, Wheel, Move }
 
-	// 1.10.2: which keyboard and mouse events stop a scan. Pure: InputWatcher feeds it what Windows reports, and
+	// 1.11.0: which keyboard and mouse events stop a scan. Pure: InputWatcher feeds it what Windows reports, and
 	// tests feed it made-up events. Times are Windows' event times in ms, which wrap around every 49 days.
 	internal sealed class InputRules
 	{
@@ -82,7 +82,7 @@ namespace InventoryKamera
 		}
 	}
 
-	// 1.10.2: watches the keyboard and mouse while a scan runs, and says once when the user touched them. Windows
+	// 1.11.0: watches the keyboard and mouse while a scan runs, and says once when the user touched them. Windows
 	// calls its low-level hooks on the thread that set them, before the input goes on, so they get a thread of their
 	// own that does nothing else. Nothing is blocked, changed or logged: every event goes on to the game.
 	//

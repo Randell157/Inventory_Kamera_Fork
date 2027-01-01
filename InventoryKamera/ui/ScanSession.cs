@@ -35,14 +35,14 @@ namespace InventoryKamera
 		private static Thread scannerThread;
 		private static volatile bool running;
 		// 1.9.0 (see EnterStops): scanEnding is set when the scan has sent its last input and starts saving, or is
-		// reporting an error; stopRequested when Enter (or 1.10.2: the watcher) has asked for the stop. Both are cleared in Start.
+		// reporting an error; stopRequested when Enter (or 1.11.0: the watcher) has asked for the stop. Both are cleared in Start.
 		private static volatile bool scanEnding;
 		private static volatile bool stopRequested;
 		// Held only for the decision: Enter's (stop or not) and the scan's switch to saving. Never while waiting.
 		private static readonly object enterLock = new object();
-		// 1.10.2: what the user did that stopped the scan; None is the Enter key. Set with stopRequested.
+		// 1.11.0: what the user did that stopped the scan; None is the Enter key. Set with stopRequested.
 		private static volatile UserInput stoppedBy;
-		// 1.10.2: watches for the user's own input while the scan reads the game; null when it isn't watching.
+		// 1.11.0: watches for the user's own input while the scan reads the game; null when it isn't watching.
 		private static InputWatcher watcher;
 
 		// The last scan's data (empty until a scan has run). The "Open Genshin Optimizer" button exports it.
@@ -58,7 +58,7 @@ namespace InventoryKamera
 			}
 		}
 
-		// The scan is going ahead: nothing is left over from the last one, and the Help window doesn't cover the game (1.10.2).
+		// The scan is going ahead: nothing is left over from the last one, and the Help window doesn't cover the game (1.11.0).
 		internal static void MarkStarted()
 		{
 			running = true;
@@ -146,7 +146,7 @@ namespace InventoryKamera
 			{
 				try
 				{
-					// 1.10.2: from in here, so a stop always finds a running scan with its cleanup (finally) in place.
+					// 1.11.0: from in here, so a stop always finds a running scan with its cleanup (finally) in place.
 					// In a finally of its own: an abort waits for that, so the watcher can't be started and then lost.
 					try { }
 					finally { if (watch) watcher = InputWatcher.Start(started, UserTouched); }
@@ -255,7 +255,7 @@ namespace InventoryKamera
 					{
 						// The Enter key. 1.9.0: also a popup, like the stop above (easy to miss on the status line alone).
 						// Enter is ignored once saving starts (scanEnding), so nothing has been written here.
-						// 1.10.2: or another key or the mouse, which says so.
+						// 1.11.0: or another key or the mouse, which says so.
 						var by = stoppedBy;
 						UserInterface.SetProgramStatus(StopText.Status(by), ok: false);
 						window.ScanEnded("Scan stopped", StopText.Message(by), MessageBoxIcon.Information);
@@ -311,7 +311,7 @@ namespace InventoryKamera
 		internal const string EnterStoppedStatus = "Scan stopped";
 		internal const string EnterStoppedMessage = "You stopped the scan with Enter. Nothing was saved.";
 
-		// Whether Enter (or 1.10.2: other input) still stops the scan. Not after the foreground check stopped it (it's reporting why); not once
+		// Whether Enter (or 1.11.0: other input) still stops the scan. Not after the foreground check stopped it (it's reporting why); not once
 		// the scan is saving or reporting an error (nothing left to stop, and an abort could cut a file off halfway);
 		// and only once (a double-tap or held key mustn't abort a scan that's already stopping).
 		internal static bool EnterStops(bool guardStopped, bool scanEnding, bool stopRequested) => !guardStopped && !scanEnding && !stopRequested;
@@ -323,13 +323,16 @@ namespace InventoryKamera
 			Stop(UserInput.None);
 		}
 
-		// 1.10.2: the user pressed another key or used the mouse. Called once at most per scan, on a thread-pool thread.
+		// 1.11.0: the user pressed another key or used the mouse. Called once at most per scan, on a thread-pool thread.
 		private static void UserTouched(UserInput input)
 		{
 			Logger.Info("Input from the user: {0}", input);
 			try { Stop(input); }
-			catch (InvalidOperationException ex) { Logger.Warn(ex, "Couldn't show the stop: the window is closing"); }   // unhandled here, it would crash the app
+			catch (Exception ex) when (WindowIsClosing(ex)) { Logger.Warn(ex, "Couldn't show the stop: the window is closing"); }   // unhandled here, it would crash the app
 		}
+
+		// What Invoke throws once its window is gone: the second when the window's thread ended while it waited.
+		internal static bool WindowIsClosing(Exception ex) => ex is InvalidOperationException || ex is System.ComponentModel.InvalidAsynchronousStateException;
 
 		// Stops the scan for Enter (None) or other input, by the same rules.
 		private static void Stop(UserInput by)

@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace InventoryKamera.Tests
 {
-	// 1.10.2 step 4 (mockup "stop-on-input"): the user's own key press, click, wheel or clear mouse move stops a
+	// 1.11.0 (mockup "stop-on-input"): the user's own key press, click, wheel or clear mouse move stops a
 	// scan; the switch and lines for it; and the menus' tooltips in the theme's colours. No input is sent here.
 	[TestClass]
 	public sealed class StopOnInputTests
@@ -85,6 +85,15 @@ namespace InventoryKamera.Tests
 			Assert.AreEqual(UserInput.None, rules.Move(800, 600, false, Start + InputRules.MoveGraceMs - 1), "the hand leaving the Scan button");
 			Assert.AreEqual(UserInput.None, rules.Move(1, 0, false, Start + InputRules.MoveGraceMs), "and it isn't added up later");
 			Assert.AreEqual(UserInput.Move, rules.Move(InputRules.MovePixels, 0, false, Start + InputRules.MoveGraceMs + 1));
+		}
+
+		[TestMethod]
+		public void AStopWhileTheWindowClosesIsCaughtWhicheverErrorWindowsGives()
+		{
+			Assert.IsTrue(ScanSession.WindowIsClosing(new InvalidOperationException()), "no window handle any more");
+			Assert.IsTrue(ScanSession.WindowIsClosing(new ObjectDisposedException("label")));
+			Assert.IsTrue(ScanSession.WindowIsClosing(new System.ComponentModel.InvalidAsynchronousStateException()), "its thread has ended");
+			Assert.IsFalse(ScanSession.WindowIsClosing(new ArgumentException()), "a real mistake still shows");
 		}
 
 		[TestMethod]

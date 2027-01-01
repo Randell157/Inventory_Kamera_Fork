@@ -141,6 +141,10 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="ui\updates\SelfUpdate.cs" />
+    <Compile Include="ui\updates\AppFiles.cs" />
+    <Compile Include="ui\updates\RemovePrompt.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="game\Weapon.cs" />
     <Compile Include="scraping\WeaponScraper.cs" />
     <Compile Include="Properties\Resources.Designer.cs">
@@ -195,8 +199,27 @@
     <None Include="fonts\NunitoSans-OFL.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\LICENSE" Link="LICENSE">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <Content Include="Item_Special_Kamera.ico" />
   </ItemGroup>
+
+  <!-- 1.11.0: files.sha256, the list Options → Updates… → Verify files compares the app's files with. Everything the
+       release zip ships is on it, except itself. Files an older build left in the folder (AppFiles.Unused) are not. -->
+  <Target Name="WriteFileList" AfterTargets="Build">
+    <ItemGroup>
+      <ShippedFile Include="$(OutDir)*.dll;$(OutDir)*.exe;$(OutDir)*.config;$(OutDir)LICENSE;$(OutDir)fonts\**;$(OutDir)tessdata\**;$(OutDir)x64\**;$(OutDir)x86\**"
+                   Exclude="$(OutDir)Octokit.dll;$(OutDir)System.Diagnostics.DiagnosticSource.dll;$(OutDir)tessdata\genshin_best_eng.traineddata" />
+      <ShippedFile Update="@(ShippedFile)">
+        <ListName>$([MSBuild]::MakeRelative('$([System.IO.Path]::GetFullPath($(OutDir)))', '%(FullPath)').Replace('\', '/'))</ListName>
+      </ShippedFile>
+    </ItemGroup>
+    <GetFileHash Files="@(ShippedFile)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Items" ItemName="HashedFile" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(OutDir)files.sha256" Lines="@(HashedFile->'%(FileHash) *%(ListName)')" Overwrite="true" />
+  </Target>
 
   <ItemGroup>
     <!-- Supplies the .NET Framework 4.7.2 reference assemblies, so no Developer Pack is needed. Build-time only. -->

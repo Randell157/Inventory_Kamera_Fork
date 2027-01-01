@@ -1025,7 +1025,7 @@ namespace InventoryKamera
 			Follow();
 		}
 
-		// 1.10.2 (mockup "stop-on-input", 1A / 5A): the menus' own tooltips follow the window's theme like its other ones.
+		// 1.11.0 (mockup "stop-on-input", 1A / 5A): the menus' own tooltips follow the window's theme like its other ones.
 		// Windows Forms gives the menu bar and each drop-down a ToolTip of its own, which isn't public; without it that
 		// menu's tips stay as Windows draws them. Called once the window's menus are built.
 		internal static void RegisterMenus(ToolStrip strip, Form owner)

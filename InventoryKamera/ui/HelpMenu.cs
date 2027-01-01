@@ -5,7 +5,7 @@ namespace InventoryKamera
 	// 1.7.3: the Help menu in Simple and Advanced (mockup pick A): the links Classic shows on its window
 	// ("Github Mainpage", "Latest Releases", "Issue Page"), in the new looks' words. Each link's Tag is the
 	// page it opens.
-	// 1.10.2 (mockup "help-window", 1A): in Classic too, with the Help window's two tabs on top (Tag: the tab).
+	// 1.11.0 (mockup "help-window", 1A): in Classic too, with the Help window's two tabs on top (Tag: the tab).
 	internal static class HelpMenu
 	{
 		internal const string GitHubPage = "GitHub page", LatestReleases = "Latest releases", ReportProblem = "Report a problem (Issue page)";

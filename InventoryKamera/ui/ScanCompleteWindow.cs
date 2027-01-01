@@ -15,7 +15,7 @@ namespace InventoryKamera
 		internal List<string> Files = new List<string>();   // full paths, in the order written
 		internal int Errors;
 		internal Currency Currency;                // null when no currency file was written
-		internal List<string> MissingObtainDates = new List<string>();   // 1.10.2: characters whose obtain date wasn't read
+		internal List<string> MissingObtainDates = new List<string>();   // 1.11.0: characters whose obtain date wasn't read
 		internal List<SinceLastScan.Line> Since = new List<SinceLastScan.Line>();
 		internal DateTime Now = DateTime.Now;
 
@@ -52,7 +52,7 @@ namespace InventoryKamera
 
 		internal string ErrorText => Errors == 0 ? "No errors." : $"{Errors} {(Errors == 1 ? "error" : "errors")}: see the error log in the window.";
 
-		// 1.10.2 Step 4c: shown under an "Obtain dates" heading above Errors when any character's date wasn't read.
+		// 1.11.0 Step 4c: shown under an "Obtain dates" heading above Errors when any character's date wasn't read.
 		internal static string MissingDatesText(IReadOnlyList<string> names)
 		{
 			if (names == null || names.Count == 0) return null;

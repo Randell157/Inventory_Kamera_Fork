@@ -35,7 +35,7 @@ namespace InventoryKamera
 
 			// 1.8.0: Light / Dark / Match Windows.
 			// 1.10.0: Gacha Savior light and dark added in all three looks (Classic takes their colours only).
-			// 1.10.2: Classic stays light under Dark, so Dark is greyed there with the reason in its text (greyed items show no tooltip).
+			// 1.11.0: Classic stays light under Dark, so Dark is greyed there with the reason in its text (greyed items show no tooltip).
 			var theme = new ToolStripMenuItem("Theme");
 			foreach (var choice in new[] { ThemeChoice.Light, ThemeChoice.Dark, ThemeChoice.MatchWindows })
 			{

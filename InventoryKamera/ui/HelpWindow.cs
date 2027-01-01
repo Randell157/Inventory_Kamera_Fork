@@ -9,7 +9,7 @@ namespace InventoryKamera
 {
 	internal enum HelpTab { QuickStart, About }
 
-	// 1.10.2 step 4d: the Help window's words (mockup "help-window", approved 2026-12-30).
+	// 1.11.0: the Help window's words (mockup "help-window", approved 2026-12-30).
 	internal static class HelpText
 	{
 		internal const string QuickStartItem = "Quick Start Guide", AboutItem = "About / Credits";

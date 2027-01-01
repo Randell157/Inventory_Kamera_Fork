@@ -42,13 +42,13 @@ namespace InventoryKamera.Tests
 			Assert.IsFalse(ArchiveReader.TryParseJoined("Joined party on 112/1/2026", Today, out _), "a stray digit before the month");
 			Assert.IsTrue(ArchiveReader.TryParseJoined("Joined party on 3I14\\2024", Today, out var d), "slashes read as I and \\");
 			Assert.AreEqual(new DateTime(2024, 3, 14), d);
-			// 1.10.2 Step 4c: exact text from the 29 Dec 2026 scan log (no screenshot was saved, so text-only).
-			Assert.IsTrue(ArchiveReader.TryParseJoined("Joined party on 2/21{2021", Today, out d), "second slash read as {");
-			Assert.AreEqual(new DateTime(2021, 2, 21), d);
-			Assert.IsTrue(ArchiveReader.TryParseJoined("Joined party on 2{21/2021", Today, out d), "first slash read as {");
-			Assert.AreEqual(new DateTime(2021, 2, 21), d);
-			Assert.IsFalse(ArchiveReader.TryParseJoined("Joined party on 2/21{20211", Today, out _), "stray digit after year stays unreadable");
-			Assert.IsFalse(ArchiveReader.TryParseJoined("Joined party on 2/21{202", Today, out _), "missing year digit stays unreadable");
+			// 1.11.0: a slash misread as { in a live scan (made-up date; no screenshot was saved, so text-only).
+			Assert.IsTrue(ArchiveReader.TryParseJoined("Joined party on 3/15{2022", Today, out d), "second slash read as {");
+			Assert.AreEqual(new DateTime(2022, 3, 15), d);
+			Assert.IsTrue(ArchiveReader.TryParseJoined("Joined party on 3{15/2022", Today, out d), "first slash read as {");
+			Assert.AreEqual(new DateTime(2022, 3, 15), d);
+			Assert.IsFalse(ArchiveReader.TryParseJoined("Joined party on 3/15{20221", Today, out _), "stray digit after year stays unreadable");
+			Assert.IsFalse(ArchiveReader.TryParseJoined("Joined party on 3/15{202", Today, out _), "missing year digit stays unreadable");
 			Assert.IsFalse(ArchiveReader.TryParseJoined("Joined party on 2/29/2025", Today, out _, out problem), "2025 isn't a leap year");
 			StringAssert.Contains(problem, "day");
 			Assert.IsTrue(ArchiveReader.TryParseJoined("Joined party on 2/29/2024", Today, out _), "2024 is");

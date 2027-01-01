@@ -6,7 +6,7 @@ using System.Windows.Forms;
 namespace InventoryKamera.Tests
 {
 	// 1.7.3: Classic's GitHub links ("Github Mainpage", "Latest Releases", "Issue Page") as a Help menu in
-	// Simple and Advanced (mockup pick A). 1.10.2: in Classic too, with the Help window's items on top.
+	// Simple and Advanced (mockup pick A). 1.11.0: in Classic too, with the Help window's items on top.
 	[TestClass]
 	public sealed class HelpMenuTests
 	{

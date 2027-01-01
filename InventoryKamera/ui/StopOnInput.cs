@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 namespace InventoryKamera
 {
-	// 1.10.2 (mockup "stop-on-input"): the words for stopping a scan by touching the keyboard or mouse.
+	// 1.11.0 (mockup "stop-on-input"): the words for stopping a scan by touching the keyboard or mouse.
 	internal static class StopText
 	{
 		internal const string Label = "Keyboard or mouse stops the scan";

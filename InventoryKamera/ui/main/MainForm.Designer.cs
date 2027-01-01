@@ -491,7 +491,7 @@ namespace InventoryKamera
             this.Releases_Label.Size = new System.Drawing.Size(85, 13);
             this.Releases_Label.TabIndex = 62;
             this.Releases_Label.TabStop = true;
-            this.Releases_Label.Text = "Latest_Releases";
+            this.Releases_Label.Text = "Latest Releases";
             this.Releases_Label.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.Releases_Label_LinkClicked);
             // 
             // Navigation_Image
